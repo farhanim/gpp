@@ -176,6 +176,18 @@
         .komponen-tab-btn.active[data-tipe="pemasukan"] { background: var(--success); color: #fff; }
         .komponen-tab-btn.active[data-tipe="kasbon"] { background: var(--warning); color: #fff; }
         .komponen-tab-btn.active[data-tipe="semua"] { background: var(--text-dark); color: #fff; }
+        .komponen-tab-btn.active[data-tipe="opsional"] { background: var(--primary); color: #fff; }
+        /* Transaksi tabs: up to 4+ tabs, so tighter and scrollable on narrow phones */
+        .trx-tabs { gap: 6px; overflow-x: auto; scrollbar-width: none; }
+        .trx-tabs::-webkit-scrollbar { display: none; }
+        .trx-tabs .komponen-tab-btn { flex: 1 0 auto; white-space: nowrap; padding: 10px 8px; font-size: 0.8rem; }
+        /* Recap per kavling of an opsional item (Transaksi > Kas RT) */
+        .data-card.rekap-opsional { display: block; padding: 6px 18px; }
+        .rekap-opsional .tg-row:not([role="button"]) { cursor: default; }
+        .rekap-opsional .tg-row-amount { color: var(--primary-dark); text-align: right; }
+        .rekap-opsional .tg-row-amount.is-kosong { color: var(--text-muted); font-weight: 600; }
+        .rekap-opsional .tg-row-amount small { display: block; font-size: 0.68rem; font-weight: 600; color: var(--text-muted); }
+        .rekap-opsional .tg-row.total b, .rekap-opsional .tg-row.total .tg-row-amount { font-size: 0.9rem; }
         .rutin-summary {
             background: var(--card-bg); border: 1px solid rgba(38, 51, 59, 0.06);
             border-radius: 18px; padding: 14px 16px; margin-bottom: 16px;
@@ -563,6 +575,22 @@
         .kavling-aktif-toggle .form-check-input { width: 2.6em; height: 1.4em; cursor: pointer; }
         .kavling-aktif-toggle .form-check-input:checked { background-color: var(--primary); border-color: var(--primary); }
 
+        /* Wajib/opsional checkbox under each Pengeluaran item (Atur IPL), and the list of
+           komponen a kavling pays (Pembayaran IPL) */
+        .komponen-wajib { display: flex; align-items: center; gap: 8px; cursor: pointer; margin: 6px 2px 0; font-size: 0.74rem; font-weight: 600; color: var(--text-muted); }
+        .komponen-wajib .form-check-input, .pilih-komponen .form-check-input { margin: 0; flex-shrink: 0; }
+        .komponen-wajib .form-check-input:checked, .pilih-komponen .form-check-input:checked { background-color: var(--primary); border-color: var(--primary); }
+        .pilih-komponen {
+            display: flex; align-items: center; gap: 12px; cursor: pointer;
+            border: 2px solid #E5E7EB; border-radius: 16px; padding: 10px 14px; margin-bottom: 8px;
+        }
+        .pilih-komponen.is-wajib { cursor: default; background: var(--bg-light); }
+        .pilih-komponen .form-check-input { width: 1.25em; height: 1.25em; }
+        .pilih-komponen-teks { flex: 1; min-width: 0; }
+        .pilih-komponen strong { display: block; font-size: 0.85rem; color: var(--ink); }
+        .pilih-komponen small { display: block; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); }
+        .pilih-komponen-nominal { font-size: 0.82rem; font-weight: 700; color: var(--ink); white-space: nowrap; }
+
         /* "Selengkapnya" toggle for long agenda/catatan descriptions */
         .btn-baca { border: none; background: none; padding: 0; font: inherit; font-weight: 800; color: var(--primary-dark); cursor: pointer; }
         .btn-baca:hover { text-decoration: underline; }
@@ -611,6 +639,12 @@
         }
         .tg-chip.is-late { background: var(--danger-soft); color: #C42B37; }
         .tg-chip b { font-weight: 800; }
+        /* Opsional items (e.g. Kas RT): own block under the wajib IPL, neutral chips because
+           skipping one is a choice, not a tunggakan */
+        .tg-opsional .progress-track { margin-top: 10px; }
+        .tg-opsional .tg-chip { background: #F3F4F6; color: var(--text-muted); }
+        .card-warga .badge-opsional { margin-top: 4px; font-size: 8pt; padding: 2px 12px; text-wrap: auto; background: var(--warning-soft); color: #8A5A05; }
+        .tg-opsional-jumlah { font-size: 0.78rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
         .tg-toggle {
             flex-shrink: 0; white-space: nowrap; border: none; border-radius: 12px; padding: 6px 10px;
             background: var(--primary-soft); font-size: 0.72rem; font-weight: 800; color: var(--primary-dark);
@@ -734,6 +768,8 @@
             </div>
             <div class="tg-detail" id="tunggakanDetail" hidden></div>
         </div>
+        <!-- One block per item opsional (e.g. Kas RT) — see renderOpsionalBeranda() -->
+        <div id="opsionalBeranda"></div>
         </div>
 
         <!-- Unified financial summary: saldo saat ini + pemasukan/pengeluaran comparison -->
@@ -741,11 +777,7 @@
             <div class="saldo-swipe-area" id="saldoSwipeArea">
                 <p class="saldo-label" id="periode-saldo-label">Total Saldo Pemasukan (All Time)</p>
                 <h3 class="saldo-amount" id="period-saldoakhir">Rp 0</h3>
-                <div class="saldo-dots" id="saldoDots">
-                    <span class="saldo-dot active" onclick="tampilkanSaldoIndex(0)"></span>
-                    <span class="saldo-dot" onclick="tampilkanSaldoIndex(1)"></span>
-                    <span class="saldo-dot" onclick="tampilkanSaldoIndex(2)"></span>
-                </div>
+                <div class="saldo-dots" id="saldoDots"></div>
             </div>
         <hr>
             <div class="stat-split">
@@ -765,6 +797,7 @@
                     </div>
                     <div class="kas-warning-tooltip" id="kasWarningTooltip"></div>
                 </div>
+                <div id="statOpsional" style="display: contents;"></div>
                 <div class="stat-divider"></div>
                 <div class="stat-item">
                     <div class="stat-icon out"><i class="fas fa-arrow-up"></i></div>
@@ -865,11 +898,7 @@
             <div class="saldo-swipe-area" id="saldoSwipeAreaTrx">
                 <p class="saldo-label" id="periode-saldo-label-trx">Total Saldo Pemasukan (All Time)</p>
                 <h3 class="saldo-amount" id="period-saldoakhir-trx">Rp 0</h3>
-                <div class="saldo-dots" id="saldoDotsTrx">
-                    <span class="saldo-dot active" onclick="tampilkanSaldoIndex(0)"></span>
-                    <span class="saldo-dot" onclick="tampilkanSaldoIndex(1)"></span>
-                    <span class="saldo-dot" onclick="tampilkanSaldoIndex(2)"></span>
-                </div>
+                <div class="saldo-dots" id="saldoDotsTrx"></div>
             </div>
         <hr>
             <div class="stat-split">
@@ -889,6 +918,7 @@
                     </div>
                     <div class="kas-warning-tooltip" id="kasWarningTooltipTrx"></div>
                 </div>
+                <div id="statOpsionalTrx" style="display: contents;"></div>
                 <div class="stat-divider"></div>
                 <div class="stat-item">
                     <div class="stat-icon out"><i class="fas fa-arrow-up"></i></div>
@@ -900,10 +930,12 @@
             </div>
         </div>
 
-        <div class="komponen-tabs mb-3">
+        <div class="komponen-tabs trx-tabs no-tab-swipe mb-3">
             <button type="button" id="trxTabBtnSemua" class="komponen-tab-btn active" data-tipe="semua" onclick="gantiTabTransaksi('semua')">Semua</button>
             <button type="button" id="trxTabBtnPengeluaran" class="komponen-tab-btn" data-tipe="pengeluaran" onclick="gantiTabTransaksi('pengeluaran')">Pengeluaran</button>
             <button type="button" id="trxTabBtnPemasukan" class="komponen-tab-btn" data-tipe="pemasukan" onclick="gantiTabTransaksi('pemasukan')">Pemasukan</button>
+            <!-- One tab per opsional item (e.g. Kas RT) — see renderTabOpsional() -->
+            <div id="trxTabOpsional" style="display: contents;"></div>
         </div>
 
         <div id="rutinSummary" class="rutin-summary" aria-live="polite"></div>
@@ -977,6 +1009,7 @@
                         <div class="col-6"><select class="form-select" id="endMonth" onchange="ubahPeriodeBulk()"></select></div>
                         <div class="col-6"><select class="form-select" id="endYear" onchange="ubahPeriodeBulk()"></select></div>
                     </div>
+                    <div id="pilihanKomponenBayar" class="mb-4 d-none"></div>
                     <div class="p-4 rounded-4 text-center" style="background: rgba(20, 184, 166, 0.1); border: 2px dashed rgba(20, 184, 166, 0.35);">
                         <small class="text-dark fw-bold d-block mb-1" id="labelTotalBulan">Total: 1 Bulan</small>
                         <h2 class="text-dark m-0 fw-bold" id="totalBayarBulk">Rp 125.000</h2>
@@ -1248,8 +1281,9 @@
                     <button type="button" class="btn-icon-sm mt-1" style="width: auto; padding: 0 14px; gap: 6px;" onclick="tambahBarisKomponen()"><i class="fas fa-plus"></i> Tambah Item</button>
                     <div class="p-3 rounded-4 mt-3" style="background: rgba(20, 184, 166, 0.1); border: 2px dashed rgba(20, 184, 166, 0.35);">
                         <div class="text-center mb-2">
-                            <small class="text-dark fw-bold d-block mb-1">Total Tagihan Standar</small>
+                            <small class="text-dark fw-bold d-block mb-1" id="judulTotalKomponen">Total Tagihan Standar</small>
                             <h3 class="text-dark m-0 fw-bold" id="totalKomponenLabel">Rp 0</h3>
+                            <small class="text-muted fw-bold d-none" id="totalWajibLabel"></small>
                         </div>
                         <div class="d-flex justify-content-between align-items-center pt-2" style="border-top: 1px solid rgba(20, 184, 166, 0.25);">
                             <span class="small fw-bold" style="color: #16803D;"><i class="fas fa-circle" style="font-size: 6px;"></i> Pemasukan</span>
@@ -1258,6 +1292,10 @@
                         <div class="d-flex justify-content-between align-items-center mt-1">
                             <span class="small fw-bold" style="color: var(--coral);"><i class="fas fa-circle" style="font-size: 6px;"></i> Pengeluaran</span>
                             <span class="small fw-bold" id="totalPengeluaranLabel" style="color: var(--coral);">Rp 0</span>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-1 d-none" id="barisTotalOpsional">
+                            <span class="small fw-bold text-muted"><i class="fas fa-circle" style="font-size: 6px;"></i> Opsional</span>
+                            <span class="small fw-bold text-muted" id="totalOpsionalLabel">Rp 0</span>
                         </div>
                         <small class="text-muted d-block text-center mt-2 pt-2" id="infoPeriodeKomponen" style="border-top: 1px solid rgba(20, 184, 166, 0.25); font-size: 0.7rem;"></small>
                     </div>
@@ -1331,14 +1369,13 @@
         let komponenTagihan = KOMPONEN_TAGIHAN_DEFAULT.map(k => ({ ...k }));
         let komponenTabAktif = 'pengeluaran'; // which tab is showing in the "Atur IPL" modal
 
-        // Beranda's #filterBulan / #filterTahun is the single shared "active period" for both
-        // Progres Iuran and Tagihan Warga — the Warga tab's own pill mirrors the same value so
-        // the two never disagree about which month is being looked at.
-        // Pengeluaran keeps its own independent period, since browsing expense history separately
-        // from the dues period is expected.
+        // Beranda's #filterBulan / #filterTahun is the single shared "active period". The Warga and
+        // Transaksi pills mirror it (see setPeriodeAktif), so changing the month or year on any of
+        // the three pages changes it on all of them.
         let pengeluaranActiveMonth = new Date().getMonth();
         let pengeluaranActiveYear = new Date().getFullYear();
-        let trxTabAktif = 'semua'; // which type tab is showing in the Transaksi list
+        let trxTabAktif = 'semua'; // which type tab is showing in the Transaksi list ('opsional' = recap tab)
+        let trxOpsionalAktif = ''; // which opsional item's recap is showing (normalised name)
         let trxFormTipe = 'pengeluaran'; // which type is selected in the Catat/Edit Transaksi modal
 
         // Bootstrap modal instances (assigned on DOMContentLoaded)
@@ -1706,14 +1743,17 @@
             document.getElementById('filterTahunPengeluaran').value = pengeluaranActiveYear;
         }
 
-        // Single source of truth for the shared Beranda/Warga period: mirrors the chosen
-        // month/year onto both filter pills, then re-renders everything that depends on it.
+        // Single source of truth for the shared Beranda/Warga/Transaksi period: mirrors the chosen
+        // month/year onto all three filter pills, then re-renders everything that depends on it.
         function setPeriodeAktif(bulan, tahun) {
             document.getElementById('filterBulan').value = bulan;
             document.getElementById('filterTahun').value = tahun;
             document.getElementById('filterBulanWarga').value = bulan;
             document.getElementById('filterTahunWarga').value = tahun;
+            pengeluaranActiveMonth = bulan;
+            pengeluaranActiveYear = tahun;
             renderWarga();
+            renderPengeluaran(); // also updates the Transaksi pill
             filterDashboard();
         }
 
@@ -1772,9 +1812,7 @@
         }
 
         function gantiBulanPengeluaranFilter() {
-            pengeluaranActiveMonth = parseInt(document.getElementById('filterBulanPengeluaran').value);
-            pengeluaranActiveYear = parseInt(document.getElementById('filterTahunPengeluaran').value);
-            renderPengeluaran();
+            setPeriodeAktif(parseInt(document.getElementById('filterBulanPengeluaran').value), parseInt(document.getElementById('filterTahunPengeluaran').value));
         }
 
         /* ============================================================
@@ -1845,6 +1883,7 @@
             noteEl.hidden = bagianNonKas.length === 0;
             noteEl.innerText = bagianNonKas.length ? `Kas + ${bagianNonKas.join(' + ')}` : '';
             renderTunggakanBeranda(rincian);
+            renderOpsionalBeranda(rincian);
             if (document.getElementById('modalRincianSaldo').classList.contains('show')) renderRincianSaldo(rincian);
 
             let periodIn = riwayatPemasukan.filter(t => isIuranPadaPeriode(t, bulan, tahun)).reduce((a, c) => a + parseInt(c.nominal), 0);
@@ -1856,6 +1895,7 @@
             // "Kas Bulan Ini" is scoped to the selected bulan/tahun — see hitungKasBulanIni().
             document.getElementById('period-kasbulanini').innerText = formatRp(hitungKasBulanIni(bulan, tahun));
             renderKasWarning(bulan, tahun, 'kasWarningIcon', 'kasWarningTooltip');
+            renderStatOpsional(bulan, tahun, 'statOpsional');
 
             // Optional in/out ratio bar — only present on some layouts, so guard instead of assuming it exists.
             // (A previous bug here called getElementById on ids with no matching markup, which threw and
@@ -1898,6 +1938,11 @@
             // Keep the "Nominal IPL" header in sync with the current tagihan data every time this tab renders
             updateNominalIplDisplays();
 
+            // Opsional items of the active month with who paid them, to flag lunas kavling that
+            // paid the wajib IPL but skipped an opsional item (e.g. Kas RT)
+            let opsionalBulanIni = getKomponenOpsional(activeMonth, activeYear)
+                .map(k => ({ nama: k.nama, peserta: new Set(getPesertaOpsional(k, activeMonth, activeYear)) }));
+
             dataWarga.forEach((w, index) => {
                 if (!isWargaAktif(w)) {
                     container.innerHTML += `
@@ -1919,6 +1964,7 @@
                 }
                 let infoStatus = getStatusWargaTeks(w.id, activeMonth, activeYear);
                 let lunas = infoStatus.status === 'lunas';
+                let opsionalDilewati = lunas ? opsionalBulanIni.filter(o => !o.peserta.has(w)).map(o => o.nama) : [];
                 container.innerHTML += `
                     <div class="data-card card-warga">
                         <div class="d-flex align-items-top gap-3 w-100">
@@ -1929,6 +1975,7 @@
                                 </div>
                                 <p>${w.nama}</p>
                                 <p class="status-badge" style="text-wrap:auto!important; font-size:8pt; padding: 2px 12px; background: ${lunas ? 'rgba(183, 220, 65, 0.25)' : 'rgba(249, 116, 95, 0.15)'}; color: ${lunas ? '#365314' : '#991B1B'};">${infoStatus.teks}</p>
+                                ${opsionalDilewati.length ? `<p class="status-badge badge-opsional"><i class="fas fa-circle-info"></i> Belum bayar ${escapeHtml(opsionalDilewati.join(', '))}</p>` : ''}
                             </div>
                             <div class="d-flex flex-column gap-2">
                                 <button type="button" class="btn-icon-sm" onclick="bukaDetailWarga(${index})"><i class="fas fa-calendar-alt"></i></button>
@@ -1952,7 +1999,9 @@
             document.getElementById('startYear').value = tunggakan.tahun;
             document.getElementById('endMonth').value = activeMonth;
             document.getElementById('endYear').value = activeYear;
+            opsionalDipilih = new Set(); // every payment starts with the wajib items only
             sinkronkanPeriodeBulk();
+            renderPilihanKomponen();
             kalkulasiBulk(); modalBayar.show();
         }
 
@@ -2025,6 +2074,75 @@
 
         function ubahPeriodeBulk() {
             sinkronkanPeriodeBulk();
+            renderPilihanKomponen();
+            kalkulasiBulk();
+        }
+
+        // Short description shown under an opsional item in the Pembayaran IPL modal, keyed by the
+        // item's name in Atur IPL (lowercase)
+        const KETERANGAN_OPSIONAL = { 'kas rt': 'Iuran RT 08' };
+
+        // Opsional komponen ticked in the Pembayaran IPL modal (normalised names)
+        let opsionalDipilih = new Set();
+
+        function getRentangBulk() {
+            let nilai = id => parseInt(document.getElementById(id).value);
+            return expandBulanRange(nilai('startMonth'), nilai('startYear'), nilai('endMonth'), nilai('endYear'));
+        }
+
+        // Opsional komponen of one month that are ticked in the modal
+        function getOpsionalDipilih(bulan, tahun) {
+            return getKomponenOpsional(bulan, tahun).filter(k => opsionalDipilih.has(normalNama(k.nama)));
+        }
+
+        // What this payment costs for one month: wajib items + the ticked opsional items
+        function getTagihanDipilih(bulan, tahun) {
+            return getTagihanPerBulan(bulan, tahun) + jumlahNominal(getOpsionalDipilih(bulan, tahun));
+        }
+
+        // Lists the wajib items (locked) and one checkbox per opsional item found in the selected
+        // months. Hidden entirely when none of those months has an opsional item.
+        function renderPilihanKomponen() {
+            let el = document.getElementById('pilihanKomponenBayar');
+            let bulanList = getRentangBulk();
+            let opsional = new Map();
+            let namaWajib = new Map();
+            let totalWajib = 0;
+            bulanList.forEach(m => {
+                totalWajib += getTagihanPerBulan(m.bulan, m.tahun);
+                getKomponenTagihanAktif(m.bulan, m.tahun).forEach(k => {
+                    let kunci = normalNama(k.nama);
+                    if (!isKomponenOpsional(k)) { namaWajib.set(kunci, k.nama); return; }
+                    let o = opsional.get(kunci) || { nama: k.nama, total: 0, jumlahBulan: 0 };
+                    o.total += parseInt(k.nominal) || 0;
+                    o.jumlahBulan++;
+                    opsional.set(kunci, o);
+                });
+            });
+            el.classList.toggle('d-none', opsional.size === 0);
+            if (!opsional.size) { el.innerHTML = ''; return; }
+
+            el.innerHTML = `<label class="form-label text-muted small fw-bold">Yang Dibayar</label>
+                <div class="pilih-komponen is-wajib">
+                    <input class="form-check-input" type="checkbox" checked disabled aria-label="Komponen wajib">
+                    <span class="pilih-komponen-teks"><strong>Wajib</strong><small>${escapeHtml([...namaWajib.values()].join(', '))}</small></span>
+                    <span class="pilih-komponen-nominal">${formatRp(totalWajib)}</span>
+                </div>` + [...opsional].map(([kunci, o]) => {
+                let keterangan = [
+                    KETERANGAN_OPSIONAL[kunci],
+                    o.jumlahBulan < bulanList.length ? `Berlaku di ${o.jumlahBulan} dari ${bulanList.length} bulan` : ''
+                ].filter(Boolean).join(' · ');
+                return `<label class="pilih-komponen">
+                    <input class="form-check-input" type="checkbox" data-nama="${escapeHtml(kunci)}" ${opsionalDipilih.has(kunci) ? 'checked' : ''} onchange="pilihOpsional(this)">
+                    <span class="pilih-komponen-teks"><strong>${escapeHtml(o.nama)}</strong>${keterangan ? `<small>${escapeHtml(keterangan)}</small>` : ''}</span>
+                    <span class="pilih-komponen-nominal">+${formatRp(o.total)}</span>
+                </label>`;
+            }).join('');
+        }
+
+        function pilihOpsional(input) {
+            if (input.checked) opsionalDipilih.add(input.dataset.nama);
+            else opsionalDipilih.delete(input.dataset.nama);
             kalkulasiBulk();
         }
 
@@ -2038,7 +2156,7 @@
             if (diffMonths <= 0) { document.getElementById('labelTotalBulan').innerText = "Rentang Salah!"; document.getElementById('totalBayarBulk').innerText = "Rp 0"; document.getElementById('infoTarifBulk').innerText = ''; return; }
 
             let bulanList = expandBulanRange(m1, y1, m2, y2);
-            let tarifPerBulan = bulanList.map(m => getTagihanPerBulan(m.bulan, m.tahun));
+            let tarifPerBulan = bulanList.map(m => getTagihanDipilih(m.bulan, m.tahun));
             let total = tarifPerBulan.reduce((a, t) => a + t, 0);
 
             document.getElementById('labelTotalBulan').innerText = `Total: ${diffMonths} Bulan`;
@@ -2055,23 +2173,31 @@
             let m1 = parseInt(document.getElementById('startMonth').value), y1 = parseInt(document.getElementById('startYear').value);
             let m2 = parseInt(document.getElementById('endMonth').value), y2 = parseInt(document.getElementById('endYear').value);
             let diffMonths = (y2 - y1) * 12 + (m2 - m1) + 1;
-            let ketStr = diffMonths === 1 ? `Iuran ${bulanNames[m1]} ${y1}` : `Iuran ${bulanNames[m1]} ${y1.toString().slice(-2)} - ${bulanNames[m2]} ${y2.toString().slice(-2)} (${diffMonths}bln)`;
-            // Same per-month summed calculation as kalkulasiBulk(), so what's saved always matches what was shown
-            let nominal = expandBulanRange(m1, y1, m2, y2).reduce((a, m) => a + getTagihanPerBulan(m.bulan, m.tahun), 0);
             let tanggal = document.getElementById('tglBayarActual').value;
             
             if (diffMonths <= 0 || !tanggal) return alert('Periksa periode dan tanggal pembayaran.');
 
             // Save one row per month so this works with the existing table schema, which does
             // not have the optional bulanAkhir/tahunAkhir columns.
-            let paymentRows = expandBulanRange(m1, y1, m2, y2).map(m => ({
+            // Amounts use the same per-month figure as kalkulasiBulk(), so what's saved always
+            // matches what was shown.
+            let bulanList = expandBulanRange(m1, y1, m2, y2);
+            let paymentRows = bulanList.map(m => ({
                 id_warga: w.id,
-                nominal: getTagihanPerBulan(m.bulan, m.tahun),
+                nominal: getTagihanDipilih(m.bulan, m.tahun),
                 tanggal,
                 keterangan: `Iuran ${bulanNames[m.bulan]} ${m.tahun}`
             }));
-
-           
+            // Remember which opsional items were paid ([] = wajib only). The column is only sent
+            // when a selected month actually has opsional items.
+            if (bulanList.some(m => getKomponenOpsional(m.bulan, m.tahun).length)) {
+                paymentRows.forEach((row, i) => {
+                    let { bulan, tahun } = bulanList[i];
+                    row.komponen_opsional = getKomponenOpsional(bulan, tahun).length
+                        ? getOpsionalDipilih(bulan, tahun).map(k => k.nama)
+                        : null;
+                });
+            }
 
             let { error } = await supabaseClient
                 .from('riwayat_pemasukan')
@@ -2105,7 +2231,7 @@
             let riwayatEl = document.getElementById('detailRiwayat');
             let payments = riwayatPemasukan.filter(p => (p.idWarga || '').toString().trim().toLowerCase() === w.id.toString().trim().toLowerCase());
             payments.sort((a, b) => (b.tahunMulai * 12 + b.bulanMulai) - (a.tahunMulai * 12 + a.bulanMulai));
-            riwayatEl.innerHTML = payments.length ? payments.map(p => `<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><p class="m-0 fw-bold small">${p.ket}</p><small class="text-muted">${formatTgl(p.tanggal)}</small></div><div class="text-end"><span class="fw-bold text-success d-block">${formatRp(p.nominal)}</span>${p.id != null ? `<button type="button" class="btn btn-sm btn-link text-danger p-0 btn-revert-payment" onclick="batalPembayaran(${JSON.stringify(p.id)})">Batalkan</button>` : ''}</div></div>`).join('') : '<p class="text-muted small">Belum ada riwayat.</p>';
+            riwayatEl.innerHTML = payments.length ? payments.map(p => `<div class="d-flex justify-content-between align-items-center py-2 border-bottom"><div><p class="m-0 fw-bold small">${p.ket}${escapeHtml(teksOpsionalPembayaran(p))}</p><small class="text-muted">${formatTgl(p.tanggal)}</small></div><div class="text-end"><span class="fw-bold text-success d-block">${formatRp(p.nominal)}</span>${p.id != null ? `<button type="button" class="btn btn-sm btn-link text-danger p-0 btn-revert-payment" onclick="batalPembayaran(${JSON.stringify(p.id)})">Batalkan</button>` : ''}</div></div>`).join('') : '<p class="text-muted small">Belum ada riwayat.</p>';
         }
 
         function bayarDariDetail() { modalDetail.hide(); bukaModalBayar(idxWargaDetail); }
@@ -2173,7 +2299,7 @@
         // pengeluaran transactions only; Kas Bulan Ini stays the dues-based Kas formula, unchanged.
         function renderRutinSummary(bulan, tahun, rutinAktif, kasbonAktif) {
             let totalRutin = rutinAktif.reduce((total, k) => {
-                return total + (parseInt(k.nominal) || 0) * getWargaAktif().length;
+                return total + getNominalRutin(k, bulan, tahun);
             }, 0);
             let totalKasbon = kasbonAktif
                 .filter(p => getKasbonStatus(p) !== 'lunas')
@@ -2203,6 +2329,7 @@
 
             let bulan = pengeluaranActiveMonth, tahun = pengeluaranActiveYear;
             let sd = new Date(tahun, bulan, 1), ed = new Date(tahun, bulan + 1, 0); ed.setHours(23, 59, 59);
+            renderTabOpsional(bulan, tahun); // first: it may switch trxTabAktif back to 'semua'
 
             let transaksiBulanIni = dataPengeluaran.filter(p => {
                 let d = new Date(p.tanggal);
@@ -2220,6 +2347,7 @@
             document.getElementById('pengeluaran-summary-out').innerText = formatRp(outBulanIni);
             document.getElementById('pengeluaran-summary-kas').innerText = formatRp(hitungKasBulanIni(bulan, tahun));
             renderKasWarning(bulan, tahun, 'kasWarningIconTrx', 'kasWarningTooltipTrx');
+            renderStatOpsional(bulan, tahun, 'statOpsionalTrx');
             renderInfoKasIpl(bulan, tahun);
 
             // Reused all-time swipeable widget (same data/state as Beranda's copy)
@@ -2229,10 +2357,19 @@
             // comes straight from Komponen Tagihan for this bulan/tahun — checking it off inserts a
             // real pengeluaran transaction (which is what actually updates the widgets above and
             // the all-time totals); unchecking removes that transaction again.
-            let rutinAktif = getPengeluaranRutinAktif(bulan, tahun);
+            // Opsional items (e.g. Kas RT) are not listed here — they have their own recap tab.
+            let rutinAktif = getPengeluaranRutinAktif(bulan, tahun).filter(k => !isKomponenOpsional(k));
             let idTransaksiRutin = new Set();
             let kasbonAktif = dataPengeluaran.filter(p => isKasbon(p) && new Date(p.tanggal).getMonth() === bulan && new Date(p.tanggal).getFullYear() === tahun);
             renderRutinSummary(bulan, tahun, rutinAktif, kasbonAktif);
+            let tabOpsional = trxTabAktif === 'opsional';
+            document.getElementById('rutinSummary').classList.toggle('d-none', tabOpsional);
+            document.getElementById('rutinSummaryNote').classList.toggle('d-none', tabOpsional);
+            if (tabOpsional) {
+                if (rutinContainer) rutinContainer.innerHTML = '';
+                container.innerHTML = buatRekapOpsional(trxOpsionalAktif, bulan, tahun);
+                return;
+            }
             if (rutinContainer) {
                 if ((trxTabAktif !== 'pengeluaran' && trxTabAktif !== 'semua') || (rutinAktif.length === 0 && kasbonAktif.length === 0)) {
                     rutinContainer.innerHTML = '';
@@ -2245,7 +2382,7 @@
                         // Komponen Tagihan stores the PER-KAVLING portion (e.g. Rp65.000 for Gaji
                         // Keamanan) — the actual routine expense is that rate collected across every
                         // kavling, so multiply by the number of warga to get the real amount owed.
-                        let totalNominal = (parseInt(k.nominal) || 0) * getWargaAktif().length;
+                        let totalNominal = getNominalRutin(k, bulan, tahun);
                         return `<div class="rutin-checklist-card ${checked ? 'is-paid' : ''}">
                             <div class="d-flex align-items-start gap-3 flex-grow-1">
                                 <div class="icon-box icon-expense"><i class="fas fa-receipt"></i></div>
@@ -2286,7 +2423,7 @@
             }
 
             [...daftar].sort((a, b) => new Date(b.tanggal) - new Date(a.tanggal)).forEach(p => {
-                let isRutin = isPengeluaranGajiSampah(p.item);
+                let isRutin = isPengeluaranGajiSampah(p.item) && getJenisPengeluaran(p) !== 'Opsional';
                 let isPemasukan = p.tipe === 'pemasukan';
                 container.innerHTML += `<div class="data-card flex-column align-items-stretch">
                     <div class="d-flex align-items-start gap-3">
@@ -2402,9 +2539,84 @@
             tampilkanNotifikasi('<i class="fas fa-check-circle"></i>Kasbon dikembalikan menjadi belum lunas.');
         }
 
+        // Opsional items across every configured period: [[normalised name, display name]]
+        function getDaftarOpsional() {
+            return [...new Map(dataKomponenTagihan.filter(isKomponenOpsional).map(k => [normalNama(k.nama), k.nama]))];
+        }
+
+        // Adds one Transaksi tab per opsional item of the active month, right of Pemasukan.
+        // Months where the item doesn't apply have no tab, so an open one falls back to Semua.
+        function renderTabOpsional(bulan, tahun) {
+            let daftar = getKomponenOpsional(bulan, tahun).map(k => [normalNama(k.nama), k.nama]);
+            if (trxTabAktif === 'opsional' && !daftar.some(([kunci]) => kunci === trxOpsionalAktif)) {
+                trxTabAktif = 'semua';
+                document.getElementById('trxTabBtnSemua').classList.add('active');
+            }
+            document.getElementById('trxTabOpsional').innerHTML = daftar.map(([kunci, nama]) =>
+                `<button type="button" class="komponen-tab-btn ${trxTabAktif === 'opsional' && kunci === trxOpsionalAktif ? 'active' : ''}" data-tipe="opsional" data-nama="${escapeHtml(kunci)}" onclick="gantiTabTransaksi('opsional', this.dataset.nama)">${escapeHtml(nama)}</button>`).join('');
+        }
+
+        // All-time payments of one opsional item: warga -> { bulan, nominal }, each month at its
+        // own rate
+        function hitungRekapOpsional(kunci) {
+            let bulanDibayar = new Set();
+            riwayatPemasukan.forEach(p => expandBulanRange(p.bulanMulai, p.tahunMulai, p.bulanAkhir, p.tahunAkhir)
+                .forEach(m => bulanDibayar.add(m.tahun * 12 + m.bulan)));
+            let rekap = new Map();
+            bulanDibayar.forEach(key => {
+                let b = key % 12, t = Math.floor(key / 12);
+                let k = getKomponenOpsional(b, t).find(x => normalNama(x.nama) === kunci);
+                if (!k) return;
+                getPesertaOpsional(k, b, t).forEach(w => {
+                    let x = rekap.get(w) || { bulan: 0, nominal: 0 };
+                    x.bulan++;
+                    x.nominal += parseInt(k.nominal) || 0;
+                    rekap.set(w, x);
+                });
+            });
+            return rekap;
+        }
+
+        // Recap tab content: totals for all kavling, then what each kavling paid this month and
+        // in total
+        function buatRekapOpsional(kunci, bulan, tahun) {
+            let item = getKomponenOpsional(bulan, tahun).find(k => normalNama(k.nama) === kunci);
+            let nama = item.nama;
+            let rekap = hitungRekapOpsional(kunci);
+            let peserta = new Set(getPesertaOpsional(item, bulan, tahun));
+            let totalBulan = getNominalRutin(item, bulan, tahun);
+            let totalSemua = jumlahNominal([...rekap.values()]);
+            let labelBulan = `${bulanNames[bulan]} ${tahun}`;
+
+            let baris = dataWarga.map((w, idx) => {
+                let x = rekap.get(w);
+                if (!isWargaAktif(w) && !x) return '';
+                let bulanIni = peserta.has(w) ? formatRp(item.nominal) : 'Belum bayar';
+                return `<div class="tg-row" role="button" tabindex="0" onclick="bukaDetailWarga(${idx})" onkeydown="if(event.key==='Enter')bukaDetailWarga(${idx})">
+                    <div class="tg-row-main"><b>${escapeHtml(w.id)}</b><span>${escapeHtml(w.nama)}</span></div>
+                    <div class="tg-row-amount ${peserta.has(w) ? '' : 'is-kosong'}">${bulanIni}<small>Total ${formatRp(x ? x.nominal : 0)}${x ? ` · ${x.bulan} bln` : ''}</small></div>
+                </div>`;
+            }).join('');
+
+            return `<div class="rutin-summary">
+                    <div class="rutin-summary-title">Rekap ${escapeHtml(nama)} - ${labelBulan}</div>
+                    <div class="rutin-summary-grid">
+                        <div class="rutin-summary-item"><span>Kavling bayar</span><strong>${peserta.size} dari ${getWargaAktif().length}</strong></div>
+                        <div class="rutin-summary-item"><span>Total bulan ini</span><strong>${formatRp(totalBulan)}</strong></div>
+                        <div class="rutin-summary-item net"><span>Total semua bulan</span><strong>${formatRp(totalSemua)}</strong></div>
+                    </div>
+                </div>
+                <div class="data-card rekap-opsional">
+                    <div class="tg-row total"><div class="tg-row-main"><b>Total semua kavling</b></div>
+                    <div class="tg-row-amount">${formatRp(totalBulan)}<small>Total ${formatRp(totalSemua)}</small></div></div>
+                    ${baris}
+                </div>`;
+        }
+
         // Switches which type of transaction the list below shows
-        function gantiTabTransaksi(tipe) {
+        function gantiTabTransaksi(tipe, namaOpsional = '') {
             trxTabAktif = tipe;
+            trxOpsionalAktif = namaOpsional;
             document.getElementById('trxTabBtnSemua').classList.toggle('active', tipe === 'semua');
             document.getElementById('trxTabBtnPengeluaran').classList.toggle('active', tipe === 'pengeluaran');
             document.getElementById('trxTabBtnPemasukan').classList.toggle('active', tipe === 'pemasukan');
@@ -2775,15 +2987,23 @@
         // Nominal IPL always reflects the STANDARD rate from Komponen Tagihan for the currently
         // active period — the same persisted source hitungKasBulanIni()/hitungKasKumulatif() use —
         // not any individual warga's own (possibly manually-overridden) tagihan. This is what
-        // guarantees "Nominal IPL" and "Total Tagihan Standar" in Atur IPL always agree.
+        // guarantees "Nominal IPL" and the total in Atur IPL (opsional included) always agree.
         function updateNominalIplDisplays() {
             let bulanAktif = parseInt(document.getElementById('filterBulan')?.value) || 0;
             let tahunAktif = parseInt(document.getElementById('filterTahun')?.value) || new Date().getFullYear();
-            let teks = formatRp(getTagihanPerBulan(bulanAktif, tahunAktif));
+            let wajib = getTagihanPerBulan(bulanAktif, tahunAktif);
+            let opsional = getKomponenOpsional(bulanAktif, tahunAktif);
+            let teks = formatRp(wajib + jumlahNominal(opsional));
+            // With opsional items the headline is the full amount, split out by name below it,
+            // e.g. "IPL Rp 130.000 + Kas RT Rp 10.000"
+            if (opsional.length) {
+                let rincian = [`IPL ${formatRp(wajib)}`, ...opsional.map(k => `${escapeHtml(k.nama)} ${formatRp(k.nominal)}`)];
+                teks += `<small class="d-block opacity-75" style="font-size: 0.7rem; white-space: normal;">${rincian.join(' + ')}</small>`;
+            }
             let dashboardEl = document.getElementById('headerNominalIpl');
             let wargaEl = document.getElementById('wargaNominalIpl');
-            if (dashboardEl) dashboardEl.innerText = teks;
-            if (wargaEl) wargaEl.innerText = teks;
+            if (dashboardEl) dashboardEl.innerHTML = teks;
+            if (wargaEl) wargaEl.innerHTML = teks;
         }
 
         function bukaEditRekening() {
@@ -2871,8 +3091,7 @@
             // whatever month/year was showing before and looking like nothing updated.
             let selFilterTahun = document.getElementById('filterTahun');
             if (selFilterTahun) {
-                selFilterTahun.value = tahun;
-                filterDashboard();
+                setPeriodeAktif(parseInt(document.getElementById('filterBulan').value), tahun);
             } else {
                 renderRekening();
             }
@@ -2883,7 +3102,55 @@
         /* ============================================================
            13. KOMPONEN TAGIHAN ("ATUR IPL")
            ============================================================ */
-        function totalKomponen() { return komponenTagihan.reduce((a, k) => a + (parseInt(k.nominal) || 0), 0); }
+        // Standard (wajib) total of the modal's draft — opsional items are shown separately
+        function totalKomponen() { return jumlahNominal(komponenTagihan.filter(k => !isKomponenOpsional(k))); }
+
+        function normalNama(nama) { return (nama || '').trim().toLowerCase(); }
+        function jumlahNominal(list) { return list.reduce((a, k) => a + (parseInt(k.nominal) || 0), 0); }
+
+        // Opsional = a Pengeluaran item each kavling may choose to pay or skip (e.g. Kas RT).
+        // Anything else, including rows saved before the column existed, is wajib.
+        function isKomponenOpsional(k) { return k.tipe === 'pengeluaran' && k.opsional === true; }
+        function getKomponenOpsional(bulan, tahun) { return getKomponenTagihanAktif(bulan, tahun).filter(isKomponenOpsional); }
+
+        // Whether a payment row includes an opsional komponen for that month. Rows saved without
+        // a recorded choice (before the item was opsional) count only if they covered the full
+        // rate, i.e. the item was still wajib when they paid.
+        function isPembayaranTermasukOpsional(p, k, bulan, tahun) {
+            if (Array.isArray(p.komponen_opsional)) return p.komponen_opsional.some(n => normalNama(n) === normalNama(k.nama));
+            let jumlahBulan = (p.tahunAkhir * 12 + p.bulanAkhir) - (p.tahunMulai * 12 + p.bulanMulai) + 1;
+            return (parseInt(p.nominal) || 0) / jumlahBulan >= jumlahNominal(getKomponenTagihanAktif(bulan, tahun));
+        }
+
+        // Kavling that paid this opsional komponen for that month
+        function getPesertaOpsional(k, bulan, tahun) {
+            let idBayar = new Set(riwayatPemasukan
+                .filter(p => isIuranPadaPeriode(p, bulan, tahun) && isPembayaranTermasukOpsional(p, k, bulan, tahun))
+                .map(p => normalNama(String(p.idWarga || ''))));
+            return dataWarga.filter(w => idBayar.has(normalNama(String(w.id))));
+        }
+
+        // Money to pay out for one routine komponen in a month: wajib = rate × every kavling
+        // aktif, opsional = rate × only the kavling that paid for it.
+        function getNominalRutin(k, bulan, tahun) {
+            let jumlah = isKomponenOpsional(k) ? getPesertaOpsional(k, bulan, tahun).length : getWargaAktif().length;
+            return (parseInt(k.nominal) || 0) * jumlah;
+        }
+
+        // " + Kas RT" suffix for payment history rows
+        function teksOpsionalPembayaran(p) {
+            return Array.isArray(p.komponen_opsional) && p.komponen_opsional.length ? ` + ${p.komponen_opsional.join(', ')}` : '';
+        }
+
+        // Whether a pengeluaran's name refers to a Pengeluaran komponen (substring both ways). A
+        // name that is exactly a Pemasukan komponen belongs to that one, so "Kas" is not "Kas RT".
+        function cocokKomponenPengeluaran(itemNama, komponenNama) {
+            let item = normalNama(itemNama), target = normalNama(komponenNama);
+            if (!item || !target) return false;
+            if (item === target) return true;
+            if (getNamaKomponenByTipe('pemasukan').includes(item)) return false;
+            return item.includes(target) || target.includes(item);
+        }
 
         // Returns the Komponen Tagihan rows active for a given bulan/tahun: an exact (bulan,tahun)
         // match if that period was explicitly configured, otherwise the nearest earlier configured
@@ -2899,11 +3166,11 @@
             return dataKomponenTagihan.filter(k => (k.tahun * 12 + (k.bulan || 0)) === periodeDipakai);
         }
 
-        // Full standard IPL rate (every Komponen Tagihan line combined, Pemasukan + Pengeluaran)
-        // for a given bulan/tahun — the single source of truth for billing calculations (bulk
+        // Full standard IPL rate (every wajib Komponen Tagihan line, Pemasukan + Pengeluaran —
+        // opsional items are excluded, so skipping them never counts as tunggakan) for a given bulan/tahun — the single source of truth for billing calculations (bulk
         // payment totals) and the Nominal IPL displays, replacing the old static per-warga rate.
         function getTagihanPerBulan(bulan, tahun) {
-            return getKomponenTagihanAktif(bulan, tahun).reduce((a, k) => a + (parseInt(k.nominal) || 0), 0);
+            return jumlahNominal(getKomponenTagihanAktif(bulan, tahun).filter(k => !isKomponenOpsional(k)));
         }
 
         // Every Komponen Tagihan line tagged "Pengeluaran" for a given bulan/tahun — the routine
@@ -2918,13 +3185,11 @@
         // "Gaji Keamanan (Mang Oni)"). Used to know whether a checklist item is already checked.
         function cariTransaksiRutin(namaKomponen, bulan, tahun) {
             let sd = new Date(tahun, bulan, 1), ed = new Date(tahun, bulan + 1, 0); ed.setHours(23, 59, 59);
-            let target = (namaKomponen || '').trim().toLowerCase();
             return dataPengeluaran.find(p => {
                 if (p.tipe === 'pemasukan') return false;
                 let d = new Date(p.tanggal);
                 if (d < sd || d > ed) return false;
-                let itemNama = (p.item || '').trim().toLowerCase();
-                return target && (itemNama.includes(target) || target.includes(itemNama));
+                return cocokKomponenPengeluaran(p.item, namaKomponen);
             });
         }
 
@@ -2950,9 +3215,7 @@
         // (Mang Oni)" matches the shorter komponen name "Gaji Keamanan". Used only for the "Total
         // Saldo Pengeluaran (All Time)" card, which is specifically Gaji+Sampah (not Kas).
         function isPengeluaranGajiSampah(itemNama) {
-            let nama = (itemNama || '').trim().toLowerCase();
-            if (!nama) return false;
-            return getNamaKomponenByTipe('pengeluaran').some(kNama => nama.includes(kNama) || kNama.includes(nama));
+            return getNamaKomponenByTipe('pengeluaran').some(kNama => cocokKomponenPengeluaran(itemNama, kNama));
         }
 
         // A pengeluaran counts as "routine" if its name matches ANY Komponen Tagihan line at all —
@@ -3003,7 +3266,7 @@
         // Per-month routine breakdown:
         //   pinjaman     — Kas borrowed because paid komponen cost more than their collected dues
         //   sisaDibayar  — collected dues of paid komponen left over after paying them
-        //   tertahan     — [{ nama, nominal }] komponen collected but not paid/checked yet (savings)
+        //   tertahan     — [{ nama, nominal, opsional }] komponen collected but not paid/checked yet (savings)
         //
         // An unpaid komponen up to the current month is set aside at its FULL amount (rate ×
         // kavling aktif — the same amount the checklist books, e.g. BPJS Rp 36.000/bulan), not
@@ -3011,6 +3274,9 @@
         // a checked komponen, and flows back to Kas once those kavling pay. For months after the
         // current month (advance payments) only the money actually collected is held, so Kas
         // never lends for future months. Either way Kas + saldo komponen = real bank money.
+        //
+        // Opsional komponen only ever hold what their own kavling paid: Kas never lends for them,
+        // and money collected after they were paid out stays set aside under their name.
         function rincianRutinBulan(bulan, tahun, lunas) {
             if (lunas == null) lunas = dataWarga.filter(w => isLunasBulan(w.id, bulan, tahun)).length;
             let hariIni = new Date();
@@ -3018,19 +3284,23 @@
             let totalKeluar = hitungPengeluaranRutinBulan(bulan, tahun);
             let komponen = getPengeluaranRutinAktif(bulan, tahun).map(k => {
                 let tarif = parseInt(k.nominal) || 0;
-                return { nama: k.nama, tarif, masuk: lunas * tarif, keluar: jumlahTransaksiKomponen(k.nama, bulan, tahun) };
+                let opsional = isKomponenOpsional(k);
+                let pembayar = opsional ? getPesertaOpsional(k, bulan, tahun).length : lunas;
+                return { nama: k.nama, tarif, opsional, masuk: pembayar * tarif, keluar: jumlahTransaksiKomponen(k.nama, bulan, tahun) };
             });
             // Full set-aside only once that month's routine payouts have started (some komponen
             // already paid/checked, e.g. Gaji & Sampah but not BPJS) and the month isn't in the
             // future. Before any komponen is paid, just the collected money is held — so Kas
             // doesn't drop by a whole month of obligations on the 1st.
-            let sisihkanPenuh = totalKeluar > 0 && tahun * 12 + bulan <= hariIni.getFullYear() * 12 + hariIni.getMonth();
+            let keluarOpsional = komponen.filter(k => k.opsional).reduce((a, k) => a + k.keluar, 0);
+            let sisihkanPenuh = totalKeluar > keluarOpsional && tahun * 12 + bulan <= hariIni.getFullYear() * 12 + hariIni.getMonth();
             let masukSemua = 0, keluarCocok = 0, disisihkan = 0, tertahan = [];
             komponen.forEach(k => {
                 masukSemua += k.masuk;
-                if (k.keluar > 0) { keluarCocok += k.keluar; return; }
-                let sisih = sisihkanPenuh ? k.tarif * jumlahKavling : k.masuk;
-                if (sisih > 0) { disisihkan += sisih; tertahan.push({ nama: k.nama, nominal: sisih }); }
+                keluarCocok += k.keluar;
+                if (k.keluar > 0 && !k.opsional) return;
+                let sisih = k.opsional ? k.masuk - k.keluar : sisihkanPenuh ? k.tarif * jumlahKavling : k.masuk;
+                if (sisih > 0) { disisihkan += sisih; tertahan.push({ nama: k.nama, nominal: sisih, opsional: k.opsional }); }
             });
             // Routine pengeluaran that doesn't match any active komponen still counts as paid out
             let keluarLain = Math.max(0, totalKeluar - keluarCocok);
@@ -3179,7 +3449,9 @@
         //   - Pemasukan: gross income collected, all time (no netting).
         //   - Kas: gross accumulated Kas across every paid month, without pengeluaran deductions.
         //   - Pengeluaran: routine Gaji Keamanan + Operasional Sampah spend, all time.
+        //   - One extra slide per opsional item (e.g. Kas RT): everything collected for it, all time.
         const SALDO_MODES = ['pemasukan', 'kas', 'pengeluaran'];
+        function getJumlahSlideSaldo() { return SALDO_MODES.length + getDaftarOpsional().length; }
         let saldoModeIndex = 0;
 
         // Writes the current saldo view into every matching element id passed in, skipping any
@@ -3191,7 +3463,9 @@
         }
 
         function renderTampilanSaldo() {
+            saldoModeIndex = Math.min(saldoModeIndex, getJumlahSlideSaldo() - 1);
             let mode = SALDO_MODES[saldoModeIndex];
+            let opsional = getDaftarOpsional()[saldoModeIndex - SALDO_MODES.length];
             let totalPemasukan = hitungPemasukanAllTime();
             let totalKas = hitungKasAllTime();
             let totalPengeluaran = hitungPengeluaranAllTime();
@@ -3199,7 +3473,10 @@
             let labelIds = ['periode-saldo-label', 'periode-saldo-label-trx'];
             let amountIds = ['period-saldoakhir', 'period-saldoakhir-trx'];
 
-            if (mode === 'kas') {
+            if (opsional) {
+                setTeksById(labelIds, `Total Saldo ${opsional[1]} (All Time)`);
+                setTeksById(amountIds, formatRp(jumlahNominal([...hitungRekapOpsional(opsional[0]).values()])));
+            } else if (mode === 'kas') {
                 setTeksById(labelIds, 'Total Saldo Kas (All Time)');
                 setTeksById(amountIds, formatRp(totalKas));
             } else if (mode === 'pengeluaran') {
@@ -3210,16 +3487,31 @@
                 setTeksById(amountIds, formatRp(totalPemasukan));
             }
 
-            document.querySelectorAll('#saldoDots .saldo-dot, #saldoDotsTrx .saldo-dot').forEach((dot, i) => {
-                dot.classList.toggle('active', (i % 3) === saldoModeIndex);
-            });
+            let dots = Array.from({ length: getJumlahSlideSaldo() }, (_, i) =>
+                `<span class="saldo-dot ${i === saldoModeIndex ? 'active' : ''}" onclick="tampilkanSaldoIndex(${i})"></span>`).join('');
+            ['saldoDots', 'saldoDotsTrx'].forEach(id => { document.getElementById(id).innerHTML = dots; });
         }
 
         // Jumps straight to a slide (used by tapping a dot). Clamped, not wraparound —
         // swiping past either end simply has no further effect.
         function tampilkanSaldoIndex(i) {
-            saldoModeIndex = Math.max(0, Math.min(SALDO_MODES.length - 1, i));
+            saldoModeIndex = Math.max(0, Math.min(getJumlahSlideSaldo() - 1, i));
             renderTampilanSaldo();
+        }
+
+        // One stat line per item opsional (e.g. Kas RT) in the summary cards: the amount collected
+        // for that month. Already part of Pemasukan, but never part of "Kas Bulan Ini".
+        function renderStatOpsional(bulan, tahun, elId) {
+            let el = document.getElementById(elId);
+            if (!el) return;
+            el.innerHTML = getKomponenOpsional(bulan, tahun).map(k => `<div class="stat-divider"></div>
+                <div class="stat-item">
+                    <div class="stat-icon" style="background: var(--warning-soft); color: #8A5A05;"><i class="fas fa-people-roof"></i></div>
+                    <div class="stat-text">
+                        <p>${escapeHtml(k.nama)} · ${getPesertaOpsional(k, bulan, tahun).length} kavling</p>
+                        <strong>${formatRp(getNominalRutin(k, bulan, tahun))}</strong>
+                    </div>
+                </div>`).join('');
         }
 
         // "Kas Bulan Ini" warning: only shown when hitungPinjamanKasRutinBulan() found a real
@@ -3271,14 +3563,11 @@
         // (same name matching as cariTransaksiRutin, but summing every match).
         function jumlahTransaksiKomponen(namaKomponen, bulan, tahun) {
             let sd = new Date(tahun, bulan, 1), ed = new Date(tahun, bulan + 1, 0); ed.setHours(23, 59, 59, 999);
-            let target = (namaKomponen || '').trim().toLowerCase();
-            if (!target) return 0;
             return dataPengeluaran.filter(p => {
                 if (isKasbon(p) || p.tipe === 'pemasukan') return false;
                 let d = new Date(p.tanggal);
                 if (d < sd || d > ed) return false;
-                let itemNama = (p.item || '').trim().toLowerCase();
-                return itemNama && (itemNama.includes(target) || target.includes(itemNama));
+                return cocokKomponenPengeluaran(p.item, namaKomponen);
             }).reduce((a, c) => a + (parseInt(c.nominal) || 0), 0);
         }
 
@@ -3326,7 +3615,8 @@
             [...semuaBulan].sort((a, b) => a - b).forEach(key => {
                 let b = key % 12, t = Math.floor(key / 12);
                 let lunas = lunasPerBulan.get(key) || 0;
-                tagihanTercatat += lunas * getTagihanPerBulan(b, t);
+                tagihanTercatat += lunas * getTagihanPerBulan(b, t)
+                    + getKomponenOpsional(b, t).reduce((a, k) => a + getNominalRutin(k, b, t), 0);
                 if (key > P) kasDimuka += lunas * getKasPerBulan(b, t);
 
                 // Uses the same lunas count as hitungPinjamanKasRutinBulan (dataWarga), so the
@@ -3403,16 +3693,16 @@
             for (let k = mulaiCeklis; k <= P; k++) {
                 let b = k % 12, t = Math.floor(k / 12);
                 getPengeluaranRutinAktif(b, t).forEach(kmp => {
-                    if (!cariTransaksiRutin(kmp.nama, b, t)) {
-                        rutinBelumCeklis.push({ key: k, nama: kmp.nama, nominal: (parseInt(kmp.nominal) || 0) * getWargaAktif().length });
-                    }
+                    if (isKomponenOpsional(kmp)) return; // not part of the checklist
+                    let nominal = getNominalRutin(kmp, b, t);
+                    if (!cariTransaksiRutin(kmp.nama, b, t)) rutinBelumCeklis.push({ key: k, nama: kmp.nama, nominal });
                 });
             }
 
             return {
                 P, kas, kasDimuka, kasDariIuran, bulanKavlingLunas, pemasukanLain, pemasukanLainList, nonRutin, nonRutinList, totalKasbon, kasbonBelumLunas,
                 pinjaman, pinjamanPerBulan, ditahan, kavlingDimuka, selisih, saldoRekening,
-                belumBayar, rutinBelumCeklis
+                belumBayar, rutinBelumCeklis, mulaiTagih
             };
         }
 
@@ -3516,10 +3806,12 @@
                 .map(([nama, total], i) => {
                     let daftar = (r.ditahan.sekarang.perBulan.get(nama) || []).slice().sort((a, b) => b.key - a.key);
                     let isSisa = nama === 'Sisa dana rutin';
+                    let isOpsional = daftar.some(x => getKomponenOpsional(x.key % 12, Math.floor(x.key / 12)).some(k => k.nama === nama));
                     let tip = (isSisa ? '' : `<strong class="d-block mb-1" style="color: var(--warning);">Periode ${escapeHtml(nama)} belum dibayarkan</strong>`)
                         + tipLines(daftar.map(x => [labelBulanKey(x.key), x.nominal]), total)
                         + `<div class="tip-note">${isSisa
                             ? 'Iuran gaji/sampah yang terkumpul lebih besar dari yang dibayarkan bulan itu.'
+                            : isOpsional ? `Hanya dari kavling yang memilih ikut membayar. Bukan bagian dari Kas. Saat disetor, catat di Transaksi &gt; Catat sebagai Pengeluaran dengan nama ${escapeHtml(nama)}.`
                             : `Disisihkan penuh per bulan (tarif × semua kavling aktif), disimpan di rekening sampai dibayarkan. Bagian dari kavling yang belum bayar ditalangi kas dulu. Bukan bagian dari Kas — ceklis di Transaksi &gt; Pengeluaran saat sudah dibayar.`}</div>`;
                     return row({
                         id: `tipSaldoRutin${i}`, warna: 'var(--warning)',
@@ -3612,14 +3904,16 @@
             if (!card) return;
             let labelP = labelBulanKey(r.P);
             let list = r.belumBayar;
+            // Say "Wajib" only when the period also has opsional items listed separately below
+            let namaIpl = getKomponenOpsional(r.P % 12, Math.floor(r.P / 12)).length ? 'IPL Wajib' : 'IPL';
             let chips = document.getElementById('tunggakanChips');
             let toggle = document.getElementById('tunggakanToggle');
             let detail = document.getElementById('tunggakanDetail');
 
             card.classList.toggle('is-clear', list.length === 0);
             if (!list.length) {
-                document.getElementById('tunggakanTitle').innerHTML = '<i class="fas fa-circle-check"></i>Semua kavling lunas';
-                document.getElementById('tunggakanSub').innerText = `Tidak ada tunggakan IPL s.d. ${labelP}`;
+                document.getElementById('tunggakanTitle').innerHTML = '<i class="fas fa-circle-check"></i>Semua kavling lunas' + (namaIpl === 'IPL' ? '' : ' ' + namaIpl);
+                document.getElementById('tunggakanSub').innerText = `Tidak ada tunggakan ${namaIpl} s.d. ${labelP}`;
                 document.getElementById('tunggakanPill').classList.add('d-none');
                 chips.innerHTML = ''; chips.classList.add('d-none');
                 toggle.classList.add('d-none');
@@ -3628,7 +3922,7 @@
             }
 
             let totalTagihan = list.reduce((a, w) => a + w.tagihan, 0);
-            document.getElementById('tunggakanTitle').innerHTML = '<i class="fas fa-circle-exclamation"></i>Belum Bayar IPL';
+            document.getElementById('tunggakanTitle').innerHTML = `<i class="fas fa-circle-exclamation"></i>Belum Bayar ${namaIpl}`;
             document.getElementById('tunggakanSub').innerText = `s.d. ${labelP} · ${formatRp(totalTagihan)}`;
             let pill = document.getElementById('tunggakanPill');
             pill.classList.remove('d-none');
@@ -3649,6 +3943,70 @@
                     <div class="tg-row-amount">${formatRp(w.tagihan)}</div>
                 </div>`;
             }).join('');
+        }
+
+        // Per opsional item of period P: who paid it that month and who hasn't (months counted
+        // from when the item became opsional). Shared by Beranda and every report, and kept out
+        // of the IPL tunggakan figures. mulaiTagih = first billed month (hitungRincianSaldo).
+        function hitungOpsionalPeriode(P, mulaiTagih) {
+            let bulanP = P % 12, tahunP = Math.floor(P / 12);
+            let aktif = getWargaAktif();
+            return getKomponenOpsional(bulanP, tahunP).map(item => {
+                let belum = new Map(); // warga -> { w, bulan: [key], nominal }
+                for (let k = Math.min(mulaiTagih, P); k <= P; k++) {
+                    let b = k % 12, t = Math.floor(k / 12);
+                    let kmp = getKomponenOpsional(b, t).find(x => normalNama(x.nama) === normalNama(item.nama));
+                    if (!kmp) continue;
+                    let peserta = new Set(getPesertaOpsional(kmp, b, t));
+                    aktif.filter(w => !peserta.has(w)).forEach(w => {
+                        if (!belum.has(w)) belum.set(w, { w, bulan: [], nominal: 0 });
+                        let x = belum.get(w);
+                        x.bulan.push(k);
+                        x.nominal += parseInt(kmp.nominal) || 0;
+                    });
+                }
+                let peserta = new Set(getPesertaOpsional(item, bulanP, tahunP));
+                let list = [...belum.values()].sort((a, b) => b.bulan.length - a.bulan.length);
+                return {
+                    nama: item.nama, peserta, jumlahAktif: aktif.length,
+                    ikut: aktif.filter(w => peserta.has(w)).length,
+                    terkumpul: getNominalRutin(item, bulanP, tahunP),
+                    belum: list, totalBelum: jumlahNominal(list)
+                };
+            });
+        }
+
+        // Beranda, under "Belum Bayar IPL": one block per opsional item
+        function renderOpsionalBeranda(r) {
+            let el = document.getElementById('opsionalBeranda');
+            if (!el) return;
+            el.innerHTML = hitungOpsionalPeriode(r.P, r.mulaiTagih).map(o => {
+                let persen = o.jumlahAktif ? Math.round((o.ikut / o.jumlahAktif) * 100) : 0;
+                let chips = o.belum.map(x => `<button type="button" class="tg-chip" onclick="bukaDetailWarga(${dataWarga.indexOf(x.w)})" title="${escapeHtml(x.w.nama)}"><b>${escapeHtml(x.w.id)}</b>${x.bulan.length} bln</button>`).join('');
+                return `<div class="tg-section tg-opsional">
+                    <div class="tg-head">
+                        <p class="tg-title">${escapeHtml(o.nama)}</p>
+                        <span class="tg-opsional-jumlah">${formatRp(o.terkumpul)}</span>
+                    </div>
+                    <div class="progress-track" role="img" aria-label="${o.ikut} dari ${o.jumlahAktif} kavling sudah bayar ${escapeHtml(o.nama)}"><div class="progress-fill" style="width: ${persen}%;"></div></div>
+                    <div class="mt-2"><span class="progres-lunas-label"><i class="fas fa-circle"></i>${o.ikut} dari ${o.jumlahAktif} kavling sudah bayar</span></div>
+                    ${o.belum.length ? `<span class="tg-sub">Belum bayar s.d. ${labelBulanKey(r.P)} · ${formatRp(o.totalBelum)}</span>
+                    <div class="tg-chip-row"><div class="tg-chips no-tab-swipe">${chips}</div></div>` : ''}
+                </div>`;
+            }).join('');
+        }
+
+        // Same figures for the reports (WhatsApp text, PNG, Excel), for the Beranda period
+        function getOpsionalLaporan(bulan, tahun) {
+            if (!getKomponenOpsional(bulan, tahun).length) return [];
+            return hitungOpsionalPeriode(tahun * 12 + bulan, hitungRincianSaldo(bulan, tahun).mulaiTagih);
+        }
+
+        // "Rutin" / "Opsional" / "Tambahan" label of a pengeluaran (not kasbon), by its own month
+        function getJenisPengeluaran(p) {
+            let d = new Date(p.tanggal);
+            if (getKomponenOpsional(d.getMonth(), d.getFullYear()).some(k => cocokKomponenPengeluaran(p.item, k.nama))) return 'Opsional';
+            return isPengeluaranRutin(p.item) ? 'Rutin' : 'Tambahan';
         }
 
         // Marquee for the chip row, only when the chips overflow the row. The row stays a
@@ -3781,10 +4139,16 @@
                 if (k.tipe !== komponenTabAktif) return;
                 adaItem = true;
                 el.innerHTML += `
-                    <div class="d-flex gap-2 align-items-center mb-2">
-                        <input type="text" class="form-control" style="flex: 1.4;" value="${k.nama}" oninput="updateKomponen(${i},'nama',this.value)">
+                    <div class="mb-3">
+                    <div class="d-flex gap-2 align-items-center">
+                        <input type="text" class="form-control" style="flex: 1.4;" placeholder="Nama item" value="${escapeHtml(k.nama)}" oninput="updateKomponen(${i},'nama',this.value)">
                         <input type="text" inputmode="numeric" class="form-control" style="flex: 1;" value="${formatNominal(k.nominal)}" oninput="formatNominalInput(this); updateKomponen(${i},'nominal',this.value)">
                         <button type="button" class="btn-icon-sm" style="color: var(--coral);" onclick="hapusBarisKomponen(${i})"><i class="fas fa-trash"></i></button>
+                    </div>
+                    ${k.tipe === 'pengeluaran' ? `<label class="komponen-wajib">
+                        <input class="form-check-input" type="checkbox" ${isKomponenOpsional(k) ? '' : 'checked'} onchange="ubahWajibKomponen(${i}, this)">
+                        <span>${teksWajibKomponen(k)}</span>
+                    </label>` : ''}
                     </div>`;
             });
             if (!adaItem) {
@@ -3793,14 +4157,33 @@
             updateTotalKomponenLabels();
         }
 
+        function teksWajibKomponen(k) {
+            return isKomponenOpsional(k) ? 'Opsional — dipilih per kavling saat bayar IPL' : 'Wajib dibayar semua kavling';
+        }
+
+        function ubahWajibKomponen(i, input) {
+            komponenTagihan[i].opsional = !input.checked;
+            input.nextElementSibling.innerText = teksWajibKomponen(komponenTagihan[i]);
+            updateTotalKomponenLabels();
+        }
+
         function totalKomponenByTipe(tipe) {
-            return komponenTagihan.filter(k => k.tipe === tipe).reduce((a, k) => a + (parseInt(k.nominal) || 0), 0);
+            return jumlahNominal(komponenTagihan.filter(k => k.tipe === tipe && !isKomponenOpsional(k)));
         }
 
         function updateTotalKomponenLabels() {
-            document.getElementById('totalKomponenLabel').innerText = formatRp(totalKomponen());
             document.getElementById('totalPemasukanLabel').innerText = formatRp(totalKomponenByTipe('pemasukan'));
             document.getElementById('totalPengeluaranLabel').innerText = formatRp(totalKomponenByTipe('pengeluaran'));
+            let opsional = komponenTagihan.filter(isKomponenOpsional);
+            document.getElementById('barisTotalOpsional').classList.toggle('d-none', !opsional.length);
+            document.getElementById('totalOpsionalLabel').innerText = formatRp(jumlahNominal(opsional));
+            // Headline includes the opsional items so it reacts to every edit; the wajib-only
+            // amount (what a kavling owes without them) is spelled out right below it.
+            document.getElementById('judulTotalKomponen').innerText = opsional.length ? 'Total Tagihan (termasuk opsional)' : 'Total Tagihan Standar';
+            document.getElementById('totalKomponenLabel').innerText = formatRp(totalKomponen() + jumlahNominal(opsional));
+            let wajibEl = document.getElementById('totalWajibLabel');
+            wajibEl.classList.toggle('d-none', !opsional.length);
+            wajibEl.innerText = `Tanpa opsional (wajib): ${formatRp(totalKomponen())}`;
         }
 
         function updateKomponen(i, field, val) {
@@ -3883,22 +4266,49 @@
             let bulan = parseInt(document.getElementById('inputKomponenBulan').value);
             let tahun = parseInt(document.getElementById('inputKomponenTahun').value);
             let sumber = getKomponenTagihanAktif(bulan, tahun);
-            komponenTagihan = sumber.length ? sumber.map(k => ({ nama: k.nama, nominal: parseInt(k.nominal) || 0, tipe: k.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran' })) : KOMPONEN_TAGIHAN_DEFAULT.map(k => ({ ...k }));
+            komponenTagihan = sumber.length ? sumber.map(k => ({ nama: k.nama, nominal: parseInt(k.nominal) || 0, tipe: k.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran', opsional: isKomponenOpsional(k) })) : KOMPONEN_TAGIHAN_DEFAULT.map(k => ({ ...k }));
             updateInfoPeriodeKomponen();
             gantiTabKomponen('pengeluaran');
+        }
+
+        // The wajib/opsional feature needs one new column in two tables. Checked BEFORE saving,
+        // because saving deletes the period's old rows first. Returns an error text, or null.
+        const SQL_KOLOM_OPSIONAL = 'alter table komponen_tagihan add column if not exists opsional boolean not null default false;\n'
+            + 'alter table riwayat_pemasukan add column if not exists komponen_opsional jsonb;';
+        async function cekKolomOpsional() {
+            let hasil = await Promise.all([
+                supabaseClient.from('komponen_tagihan').select('opsional').limit(1),
+                supabaseClient.from('riwayat_pemasukan').select('komponen_opsional').limit(1)
+            ]);
+            let error = hasil.map(h => h.error).find(Boolean);
+            if (!error) return null;
+            return /opsional/i.test(error.message)
+                ? 'Kolom untuk item opsional belum ada di database.\n\nJalankan SQL ini di Supabase (SQL Editor) lalu coba lagi:\n\n' + SQL_KOLOM_OPSIONAL
+                : 'Gagal menyimpan: ' + error.message;
         }
 
         async function simpanKomponenTagihan() {
             let bulan = parseInt(document.getElementById('inputKomponenBulan').value);
             let tahun = parseInt(document.getElementById('inputKomponenTahun').value);
             let total = totalKomponen();
-            if (total <= 0) return alert('Total harus > 0');
+            if (total <= 0) return alert('Total wajib harus > 0');
+
+            let opsional = komponenTagihan.filter(isKomponenOpsional);
+            if (opsional.length) {
+                if (opsional.some(k => !normalNama(k.nama) || !(parseInt(k.nominal) > 0))) return alert('Isi nama dan nominal untuk setiap item opsional.');
+                let semuaNama = komponenTagihan.map(k => normalNama(k.nama));
+                let ganda = opsional.find(k => semuaNama.filter(n => n === normalNama(k.nama)).length > 1);
+                if (ganda) return alert(`Nama item "${ganda.nama}" dipakai lebih dari sekali.`);
+                let masalah = await cekKolomOpsional();
+                if (masalah) return alert(masalah);
+            }
 
             // Persist this period's breakdown: replace whatever was saved for this exact bulan+tahun.
             let { error: delError } = await supabaseClient.from('komponen_tagihan').delete().eq('tahun', tahun).eq('bulan', bulan);
             if (delError) return alert('Gagal menyimpan (hapus lama): ' + delError.message + '\n\nPastikan tabel "komponen_tagihan" sudah dibuat di Supabase (dan sudah punya kolom "bulan").');
 
             let rows = komponenTagihan.map(k => ({ tahun, bulan, nama: k.nama, nominal: parseInt(k.nominal) || 0, tipe: k.tipe === 'pemasukan' ? 'pemasukan' : 'pengeluaran' }));
+            if (opsional.length) rows.forEach((row, i) => { row.opsional = isKomponenOpsional(komponenTagihan[i]); });
             let { error: insError } = await supabaseClient.from('komponen_tagihan').insert(rows);
             if (insError) return alert('Gagal menyimpan: ' + insError.message);
 
@@ -3997,6 +4407,12 @@
                 }).join('\n');
             }
 
+            // One line per item opsional (e.g. Kas RT), only when this period has any
+            let opsional = getOpsionalLaporan(bulan, parseInt(tahun));
+            let teksOpsional = opsional.length
+                ? opsional.map(o => `${o.nama}: ${o.ikut}/${o.jumlahAktif} kavling bayar (${formatRp(o.terkumpul)})`).join('\n') + '\n'
+                : '';
+
             let text = `*LAPORAN KAS IPL GPP*\nPeriode: ${bulanNames[bulan]} ${tahun}\n\n` +
                 `*Ringkasan Semua Waktu*\n` +
                 `Total Pemasukan: ${totalPemasukanAllTime}\n` +
@@ -4006,7 +4422,8 @@
                 `Pemasukan: ${document.getElementById('period-pemasukan').innerText}\n` +
                 `Kas Bulan Ini: ${document.getElementById('period-kasbulanini').innerText}\n` +
                 `Pengeluaran: ${document.getElementById('period-pengeluaran').innerText}\n` +
-                `Kavling Lunas: ${jumlahLunas}/${totalKavling}\n\n` +
+                `Kavling Lunas${opsional.length ? ' IPL Wajib' : ''}: ${jumlahLunas}/${totalKavling}\n` +
+                teksOpsional + '\n' +
                 `*Agenda Mendatang*\n${teksAgenda}\n\n` +
                 `_Terima kasih atas partisipasi warga._`;
 
@@ -4100,7 +4517,11 @@
                     if (!bulanDimuka.length) return;
                     lunasDimuka.push({
                         id: w.id, nama: w.nama, bulan: bulanDimuka,
-                        nominal: bulanDimuka.reduce((a, k) => a + getTagihanPerBulan(k % 12, Math.floor(k / 12)), 0)
+                        nominal: bulanDimuka.reduce((a, k) => {
+                            let b = k % 12, t = Math.floor(k / 12);
+                            let opsional = getKomponenOpsional(b, t).filter(o => getPesertaOpsional(o, b, t).includes(w));
+                            return a + getTagihanPerBulan(b, t) + jumlahNominal(opsional);
+                        }, 0)
                     });
                 });
             }
@@ -4113,7 +4534,9 @@
             // Routine komponen not checked/paid yet this month (e.g. BPJS): listed as "Disimpan"
             // with the same amount as its Saldo in Rincian Saldo — money still in the bank, so it
             // is not counted in the pengeluaran total. Not shown for future months.
-            let rutinDisimpan = ringkas && (tahun * 12 + bulan) <= Pkini ? rincianRutinBulan(bulan, tahun).tertahan : [];
+            // Item opsional of the active month (e.g. Kas RT): own table each, in both PNG versions
+            let opsionalLaporan = getOpsionalLaporan(bulan, tahun);
+            let rutinDisimpan = ringkas && (tahun * 12 + bulan) <= Pkini ? rincianRutinBulan(bulan, tahun).tertahan.filter(x => !x.opsional) : [];
 
             // Drawn directly onto a <canvas> with the native 2D drawing API — no DOM-to-image
             // conversion library involved. Kept compact (smaller canvas, lower pixel density)
@@ -4138,6 +4561,8 @@
                 let tinggiSeksi = n => barH + (n ? tableHeaderH + (n + 1) * rowH : rowH);
                 if (ringkas) H += tinggiSeksi(tunggakan.length) + tinggiSeksi(pengeluaranBulan.length + rutinDisimpan.length)
                     + (lunasDimuka.length ? tinggiSeksi(lunasDimuka.length) : 0);
+
+                opsionalLaporan.forEach(o => { H += tinggiSeksi(o.belum.length); });
 
                 let SCALE = 1.5; // lower pixel density than before, keeps the PNG file small
                 let canvas = document.createElement('canvas');
@@ -4226,7 +4651,7 @@
                     y += rowH;
                 });
 
-                if (ringkas) {
+                if (ringkas || opsionalLaporan.length) {
                     // Truncates text with "…" so it fits inside a column
                     function pas(teks, maxW) {
                         teks = String(teks);
@@ -4275,8 +4700,9 @@
                         ? `${labelBulanKey(list[0], true)} – ${labelBulanKey(list[list.length - 1], true)} (${list.length} bln)`
                         : list.map(k => labelBulanKey(k, true)).join(', ');
 
+                    if (ringkas) {
                     // --- Kavling belum lunas IPL s.d. bulan aktif ---
-                    sectionBar(`Kavling Belum Lunas IPL (s.d. ${labelKini})`);
+                    sectionBar(`Kavling Belum Lunas IPL${opsionalLaporan.length ? ' Wajib' : ''} (s.d. ${labelKini})`);
                     if (!tunggakan.length) {
                         barisKosong(`Semua kavling sudah lunas IPL s.d. ${labelKini}`);
                     } else {
@@ -4312,7 +4738,27 @@
                         ]), [{ teks: `${lunasDimuka.length} kavling` }, null, { teks: 'Total bayar di muka' }, { teks: formatRp(totalDimuka), warna: '#16A34A' }]);
                     }
 
-                    // --- Pengeluaran bulan aktif (rutin / tambahan / kasbon) ---
+                    }
+
+                    // --- Item opsional bulan aktif: siapa yang belum bayar ---
+                    opsionalLaporan.forEach(o => {
+                        sectionBar(`${o.nama} ${labelP}: ${o.ikut} dari ${o.jumlahAktif} kavling bayar, ${formatRp(o.terkumpul)}`);
+                        if (!o.belum.length) return barisKosong(`Semua kavling sudah bayar ${o.nama} s.d. ${labelP}`);
+                        tabel([
+                            { judul: 'Kavling', x0: 0, x1: W * 0.16, align: 'left' },
+                            { judul: 'Nama', x0: W * 0.16, x1: W * 0.44, align: 'left' },
+                            { judul: 'Bulan Belum Bayar', x0: W * 0.44, x1: W * 0.78, align: 'left' },
+                            { judul: 'Nominal', x0: W * 0.78, x1: W, align: 'right' }
+                        ], o.belum.map(x => [
+                            { teks: x.w.id, bold: true },
+                            { teks: x.w.nama || '-' },
+                            { teks: teksBulan(x.bulan) },
+                            { teks: formatRp(x.nominal), warna: '#6B7280' }
+                        ]), [{ teks: `${o.belum.length} kavling` }, null, { teks: 'Total belum bayar' }, { teks: formatRp(o.totalBelum), warna: '#6B7280' }]);
+                    });
+
+                    if (ringkas) {
+                    // --- Pengeluaran bulan aktif (rutin / opsional / tambahan / kasbon) ---
                     sectionBar(`Pengeluaran ${bulanNames[bulan]} ${tahun}`);
                     if (!pengeluaranBulan.length && !rutinDisimpan.length) {
                         barisKosong(`Belum ada pengeluaran tercatat di ${bulanNames[bulan]} ${tahun}`);
@@ -4327,8 +4773,8 @@
                             { judul: 'Jenis', x0: W * 0.58, x1: W * 0.76, align: 'center' },
                             { judul: 'Nominal', x0: W * 0.76, x1: W, align: 'right' }
                         ], pengeluaranBulan.map(p => {
-                            let jenis = isKasbon(p) ? 'Kasbon' : isPengeluaranRutin(p.item) ? 'Rutin' : 'Tambahan';
-                            let warnaJenis = jenis === 'Rutin' ? '#0D9488' : jenis === 'Kasbon' ? '#B45309' : '#6B7280';
+                            let jenis = isKasbon(p) ? 'Kasbon' : getJenisPengeluaran(p);
+                            let warnaJenis = jenis === 'Rutin' ? '#0D9488' : jenis === 'Opsional' ? '#2563EB' : jenis === 'Kasbon' ? '#B45309' : '#6B7280';
                             return [
                                 { teks: new Date(p.tanggal).toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) },
                                 { teks: isKasbon(p) ? getKasbonNama(p) : (p.item || '-') },
@@ -4341,6 +4787,7 @@
                             { teks: 'Disimpan', warna: '#D97706', bold: true },
                             { teks: `(${formatRp(x.nominal)})`, warna: '#D97706' }
                         ])), [{ teks: `${pengeluaranBulan.length} transaksi` }, { teks: (adaKasbon || rutinDisimpan.length) ? `Total dibayar (tanpa ${[adaKasbon && 'kasbon', rutinDisimpan.length && 'disimpan'].filter(Boolean).join(' & ')})` : 'Total pengeluaran' }, null, { teks: formatRp(totalKeluarBulan), warna: '#DC2626' }]);
+                    }
                     }
                 }
 
@@ -4360,6 +4807,7 @@
             let bulan = parseInt(document.getElementById('filterBulan').value), tahun = parseInt(document.getElementById('filterTahun').value);
             let ringkasan = getRingkasanBulanan();
             let totalAllTime = hitungTotalAllTimeDariBreakdown();
+            let opsional = getOpsionalLaporan(bulan, tahun);
             let wb = XLSX.utils.book_new();
 
             // --- Sheet 1: Ringkasan ---
@@ -4373,6 +4821,12 @@
                 ['Uang Masuk Bulan Ini', 'Uang Keluar Bulan Ini', 'Uang Kas Bulan Ini'],
                 [document.getElementById('period-pemasukan').innerText, document.getElementById('period-pengeluaran').innerText, document.getElementById('period-kasbulanini').innerText],
                 [],
+                ...(opsional.length ? [
+                    [`Item Opsional: ${bulanNames[bulan]} ${tahun}`],
+                    ['Item', 'Kavling Bayar', 'Terkumpul', 'Total Belum Bayar'],
+                    ...opsional.map(o => [o.nama, `${o.ikut} dari ${o.jumlahAktif}`, formatRp(o.terkumpul), formatRp(o.totalBelum)]),
+                    []
+                ] : []),
                 ['Data Setiap Bulan Tercatat'],
                 ['Bulan', 'Uang Masuk', 'Uang Keluar', 'Uang Kas', 'Aktif?']
             ];
@@ -4385,7 +4839,8 @@
             XLSX.utils.book_append_sheet(wb, wsRingkasan, 'Ringkasan');
 
             // --- Sheet 2: Data Warga ---
-            let wargaRows = [['No', 'Kavling', 'Nama', `Status ${bulanNames[bulan]} ${tahun}`, 'Jumlah Bulan Lunas (Semua Waktu)', 'Total Dibayar (Semua Waktu)']];
+            let wargaRows = [['No', 'Kavling', 'Nama', `Status ${bulanNames[bulan]} ${tahun}`, 'Jumlah Bulan Lunas (Semua Waktu)', 'Total Dibayar (Semua Waktu)',
+                ...opsional.map(o => `${o.nama} (Opsional) ${bulanNames[bulan]} ${tahun}`)]];
             dataWarga.forEach((w, i) => {
                 let status = !isWargaAktif(w) ? 'Nonaktif' : isLunasBulan(w.id, bulan, tahun) ? 'Lunas' : 'Belum Lunas';
                 let jumlahBulanLunas = getBulanTerbayar(w.id).size;
@@ -4393,17 +4848,18 @@
                 let totalDibayar = riwayatPemasukan
                     .filter(p => (p.idWarga || '').toString().trim().toLowerCase() === target)
                     .reduce((a, c) => a + (parseInt(c.nominal) || 0), 0);
-                wargaRows.push([i + 1, w.id, w.nama, status, jumlahBulanLunas, formatRp(totalDibayar)]);
+                wargaRows.push([i + 1, w.id, w.nama, status, jumlahBulanLunas, formatRp(totalDibayar),
+                    ...opsional.map(o => o.peserta.has(w) ? 'Bayar' : isWargaAktif(w) ? 'Belum' : 'Nonaktif')]);
             });
             let wsWarga = XLSX.utils.aoa_to_sheet(wargaRows);
-            wsWarga['!cols'] = [{ wch: 5 }, { wch: 10 }, { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 18 }];
+            wsWarga['!cols'] = [{ wch: 5 }, { wch: 10 }, { wch: 24 }, { wch: 16 }, { wch: 16 }, { wch: 18 }, ...opsional.map(() => ({ wch: 28 }))];
             XLSX.utils.book_append_sheet(wb, wsWarga, 'Data Warga');
 
             // --- Sheet 3: Pemasukan (Iuran + Ad-hoc), Pengeluaran & Kasbon \u2014 every transaction ever recorded ---
             let trxRows = [['PEMASUKAN IURAN WARGA']];
             trxRows.push(['Tanggal', 'Kavling', 'Keterangan', 'Nominal']);
             [...riwayatPemasukan].sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal)).forEach(p => {
-                trxRows.push([formatTgl(p.tanggal), p.idWarga || '', p.ket || '', formatRp(p.nominal)]);
+                trxRows.push([formatTgl(p.tanggal), p.idWarga || '', (p.ket || '') + teksOpsionalPembayaran(p), formatRp(p.nominal)]);
             });
             trxRows.push([]);
             trxRows.push(['PEMASUKAN LAIN-LAIN']);
@@ -4416,7 +4872,7 @@
             trxRows.push(['Tanggal', 'Item', 'Nominal', 'Rutin?']);
             dataPengeluaran.filter(p => !isKasbon(p) && p.tipe !== 'pemasukan')
                 .sort((a, b) => new Date(a.tanggal) - new Date(b.tanggal))
-                .forEach(p => trxRows.push([formatTgl(p.tanggal), p.item || '', formatRp(p.nominal), isPengeluaranGajiSampah(p.item) ? 'Ya' : '']));
+                .forEach(p => trxRows.push([formatTgl(p.tanggal), p.item || '', formatRp(p.nominal), getJenisPengeluaran(p) === 'Opsional' ? 'Opsional' : isPengeluaranGajiSampah(p.item) ? 'Ya' : '']));
             trxRows.push([]);
             trxRows.push(['KASBON']);
             trxRows.push(['Tanggal', 'Nama', 'Nominal', 'Status']);
