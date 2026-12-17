@@ -223,6 +223,14 @@
             border: 1px solid rgba(229, 231, 235, 0.6);
             box-shadow: 0 8px 24px rgba(10, 10, 10, 0.03);
         }
+        /* Full vs actual salary, shown inside the Gaji checklist card — see buatRincianGajiHTML() */
+        .rutin-checklist-card.has-rincian { flex-wrap: wrap; }
+        .rutin-checklist-card.has-rincian > :first-child { flex-basis: 0; }
+        .gaji-rincian { flex: 0 0 100%; border-top: 1px dashed #E5E7EB; padding-top: 10px; font-size: 0.72rem; font-weight: 600; color: var(--text-muted); line-height: 1.5; }
+        .gaji-rincian .gr-line { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+        .gaji-rincian .gr-line span:last-child { flex-shrink: 0; font-weight: 700; color: var(--ink); }
+        .gaji-rincian .gr-line.kurang span { color: var(--coral); font-weight: 800; }
+        .gaji-rincian .gr-note { margin-top: 6px; }
         .rutin-checklist-card.is-paid { background: var(--card-bg); border-color: rgba(229, 231, 235, 0.6); }
         /* Small button-based toggle (not a bare native checkbox) — matches the app's existing
            compact icon-button sizing convention (same 28px scale as .btn-icon-edit). */
@@ -643,6 +651,7 @@
            skipping one is a choice, not a tunggakan */
         .tg-opsional .progress-track { margin-top: 10px; }
         .tg-opsional .tg-chip { background: #F3F4F6; color: var(--text-muted); }
+        .btn-bayar-opsional { border: none; background: none; padding: 4px 0 0; font-size: 0.75rem; font-weight: 700; color: var(--primary-dark); }
         .card-warga .badge-opsional { margin-top: 4px; font-size: 8pt; padding: 2px 12px; text-wrap: auto; background: var(--warning-soft); color: #8A5A05; }
         .tg-opsional-jumlah { font-size: 0.78rem; font-weight: 800; color: var(--ink); white-space: nowrap; }
         .tg-toggle {
@@ -984,7 +993,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h4 class="modal-title fw-bold">Pembayaran IPL</h4>
+                    <h4 class="modal-title fw-bold" id="titleBayar">Pembayaran IPL</h4>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
                 </div>
                 <div class="modal-body pt-0">
@@ -996,6 +1005,8 @@
                         </div>
                     </div>
                     <input type="hidden" id="idxWargaBayar">
+                    <!-- IPL / "<item opsional> saja" — see renderModeBayar() -->
+                    <div class="komponen-tabs mb-3 d-none" id="modeBayarTabs"></div>
                     <div class="mb-3">
                         <label class="form-label text-muted small fw-bold">Tanggal Transfer</label>
                         <input type="date" class="form-control" id="tglBayarActual">
@@ -1559,13 +1570,17 @@
                 riwayatPemasukan = (pemasukan || []).map(p => {
                     let tanggal = new Date(p.tanggal);
                     let ket = p.keterangan || p.ket || 'Iuran Bulanan';
-                    let periodMatch = ket.match(/^Iuran\s+(.+?)\s+(\d{4})$/i);
+                    // "Opsional <bulan> <tahun>" = only opsional items (e.g. Kas RT) were paid, so the
+                    // row must never mark that month's IPL as lunas — see prosesBayar()
+                    let periodMatch = ket.match(/^(?:Iuran|Opsional)\s+(.+?)\s+(\d{4})$/i);
+                    let hanyaOpsional = /^Opsional\s/i.test(ket) && Array.isArray(p.komponen_opsional);
+                    if (hanyaOpsional) ket = ket.replace(/^Opsional/i, p.komponen_opsional.join(', '));
                     let monthFromKet = periodMatch ? bulanNames.findIndex(n => n.toLowerCase() === periodMatch[1].toLowerCase()) : -1;
                     let bulanMulai = p.bulanMulai != null ? p.bulanMulai : (p.bulan_mulai != null ? p.bulan_mulai : monthFromKet >= 0 ? monthFromKet : tanggal.getMonth());
                     let tahunMulai = p.tahunMulai != null ? p.tahunMulai : (p.tahun_mulai != null ? p.tahun_mulai : periodMatch ? parseInt(periodMatch[2]) : tanggal.getFullYear());
                     let bulanAkhir = p.bulanAkhir != null ? p.bulanAkhir : (p.bulan_akhir != null ? p.bulan_akhir : bulanMulai);
                     let tahunAkhir = p.tahunAkhir != null ? p.tahunAkhir : (p.tahun_akhir != null ? p.tahun_akhir : tahunMulai);
-                    return { ...p, idWarga: p.id_warga, ket, bulanMulai, tahunMulai, bulanAkhir, tahunAkhir };
+                    return { ...p, idWarga: p.id_warga, ket, hanyaOpsional, bulanMulai, tahunMulai, bulanAkhir, tahunAkhir };
                 });
 
                 dataPengeluaran = pengeluaran || [];
@@ -1628,7 +1643,7 @@
             // Match idWarga trimmed + case-insensitively — a warga.id of "Kav 1" and a payment's
             // id_warga of "kav 1" or "Kav 1 " (stray whitespace) used to silently match nothing.
             let target = (idWarga || '').toString().trim().toLowerCase();
-            riwayatPemasukan.filter(p => (p.idWarga || '').toString().trim().toLowerCase() === target).forEach(p => {
+            riwayatPemasukan.filter(p => !p.hanyaOpsional && (p.idWarga || '').toString().trim().toLowerCase() === target).forEach(p => {
                 // != null catches both undefined AND null (a payment row where the column exists
                 // but was left empty) — the old !== undefined check missed the null case and could
                 // silently fall through to Number(null) = 0 further down, corrupting the date range.
@@ -1976,6 +1991,7 @@
                                 <p>${w.nama}</p>
                                 <p class="status-badge" style="text-wrap:auto!important; font-size:8pt; padding: 2px 12px; background: ${lunas ? 'rgba(183, 220, 65, 0.25)' : 'rgba(249, 116, 95, 0.15)'}; color: ${lunas ? '#365314' : '#991B1B'};">${infoStatus.teks}</p>
                                 ${opsionalDilewati.length ? `<p class="status-badge badge-opsional"><i class="fas fa-circle-info"></i> Belum bayar ${escapeHtml(opsionalDilewati.join(', '))}</p>` : ''}
+                                ${opsionalDilewati.map(nama => `<button type="button" class="btn-bayar-opsional" data-nama="${escapeHtml(normalNama(nama))}" onclick="bukaModalBayar(${index}, this.dataset.nama)">Bayar ${escapeHtml(nama)} saja</button>`).join('')}
                             </div>
                             <div class="d-flex flex-column gap-2">
                                 <button type="button" class="btn-icon-sm" onclick="bukaDetailWarga(${index})"><i class="fas fa-calendar-alt"></i></button>
@@ -1987,22 +2003,86 @@
             });
         }
 
-        function bukaModalBayar(index) {
+        // What the payment modal is paying: '' = IPL (wajib + ticked opsional), otherwise the
+        // normalised name of ONE opsional item paid on its own (e.g. 'kas rt')
+        let modeBayar = '';
+
+        function bukaModalBayar(index, mode = '') {
             document.getElementById('idxWargaBayar').value = index;
             document.getElementById('namaWargaBayar').innerText = dataWarga[index].nama;
             document.getElementById('kavWargaBayar').innerText = dataWarga[index].id;
             document.getElementById('tglBayarActual').valueAsDate = new Date();
+            gantiModeBayar(mode);
+            modalBayar.show();
+        }
+
+        // Switches between paying IPL and paying one opsional item only, resetting the period to
+        // what is still unpaid for that choice
+        function gantiModeBayar(mode) {
+            modeBayar = mode;
+            let w = dataWarga[document.getElementById('idxWargaBayar').value];
             let activeMonth = parseInt(document.getElementById('filterBulan').value);
             let activeYear = parseInt(document.getElementById('filterTahun').value);
-            let tunggakan = getTunggakanSampai(dataWarga[index].id, activeMonth, activeYear);
-            document.getElementById('startMonth').value = tunggakan.bulan;
-            document.getElementById('startYear').value = tunggakan.tahun;
-            document.getElementById('endMonth').value = activeMonth;
-            document.getElementById('endYear').value = activeYear;
+            let activeKey = activeYear * 12 + activeMonth;
+            let tunggakan = getTunggakanSampai(w.id, activeMonth, activeYear);
+            let startKey = tunggakan.tahun * 12 + tunggakan.bulan;
+            if (mode) {
+                let dibayar = getBulanOpsionalTerbayar(w.id, mode);
+                startKey = getBulanOpsionalTersedia(mode).find(k => !dibayar.has(k)) ?? activeKey;
+            }
+            let endKey = mode ? Math.max(startKey, activeKey) : activeKey;
+            isiNilaiPeriode(startKey, endKey);
             opsionalDipilih = new Set(); // every payment starts with the wajib items only
-            sinkronkanPeriodeBulk();
-            renderPilihanKomponen();
-            kalkulasiBulk(); modalBayar.show();
+            renderModeBayar();
+            ubahPeriodeBulk();
+        }
+
+        // The year lists are rebuilt per choice, so fill them before selecting a value
+        function isiNilaiPeriode(startKey, endKey) {
+            isiOpsiPeriode('startMonth', 'startYear', TAHUN_MIN * 12, TAHUN_MAX * 12 + 11, startKey);
+            isiOpsiPeriode('endMonth', 'endYear', TAHUN_MIN * 12, TAHUN_MAX * 12 + 11, endKey);
+        }
+
+        function renderModeBayar() {
+            let daftar = getDaftarOpsional();
+            let nama = (daftar.find(([kunci]) => kunci === modeBayar) || [])[1];
+            document.getElementById('titleBayar').innerText = `Pembayaran ${nama || 'IPL'}`;
+            let el = document.getElementById('modeBayarTabs');
+            el.classList.toggle('d-none', !daftar.length);
+            el.innerHTML = [['', 'IPL'], ...daftar.map(([kunci, n]) => [kunci, `${n} saja`])].map(([kunci, label]) =>
+                `<button type="button" class="komponen-tab-btn ${kunci === modeBayar ? 'active' : ''}" data-tipe="opsional" data-nama="${escapeHtml(kunci)}" onclick="gantiModeBayar(this.dataset.nama)">${escapeHtml(label)}</button>`).join('');
+        }
+
+        // Every month (as key) in which this opsional item exists in Atur IPL
+        function getBulanOpsionalTersedia(kunci) {
+            let hasil = [];
+            for (let k = TAHUN_MIN * 12; k <= TAHUN_MAX * 12 + 11; k++) {
+                if (getItemOpsional(kunci, k)) hasil.push(k);
+            }
+            return hasil;
+        }
+        function getItemOpsional(kunci, key) {
+            return getKomponenOpsional(key % 12, Math.floor(key / 12)).find(k => normalNama(k.nama) === kunci);
+        }
+
+        // Months (as keys) this kavling already paid the opsional item for, with or without IPL
+        function getBulanOpsionalTerbayar(idWarga, kunci) {
+            let target = normalNama(String(idWarga || ''));
+            let hasil = new Set();
+            riwayatPemasukan.filter(p => normalNama(String(p.idWarga || '')) === target).forEach(p =>
+                expandBulanRange(p.bulanMulai, p.tahunMulai, p.bulanAkhir, p.tahunAkhir).forEach(m => {
+                    let key = m.tahun * 12 + m.bulan, item = getItemOpsional(kunci, key);
+                    if (item && isPembayaranTermasukOpsional(p, item, m.bulan, m.tahun)) hasil.add(key);
+                }));
+            return hasil;
+        }
+
+        // Opsional-only payment: the months of the selected period still to be paid
+        function getBulanBayarOpsional() {
+            let dibayar = getBulanOpsionalTerbayar(dataWarga[document.getElementById('idxWargaBayar').value].id, modeBayar);
+            let semua = getRentangBulk().map(m => ({ ...m, key: m.tahun * 12 + m.bulan }))
+                .map(m => ({ ...m, item: getItemOpsional(modeBayar, m.key) })).filter(m => m.item);
+            return { bulanList: semua.filter(m => !dibayar.has(m.key)), dilewati: semua.filter(m => dibayar.has(m.key)).length };
         }
 
         function isiOpsiPeriode(selectMonthId, selectYearId, minKey, maxKey, selectedKey) {
@@ -2025,6 +2105,19 @@
         function sinkronkanPeriodeBulk() {
             let index = parseInt(document.getElementById('idxWargaBayar').value);
             if (!dataWarga[index]) return;
+
+            // Opsional only: any month the item exists may be chosen, earlier or ahead
+            if (modeBayar) {
+                let nilai = id => parseInt(document.getElementById(id).value);
+                let tersedia = getBulanOpsionalTersedia(modeBayar);
+                let minOps = tersedia[0], maxOps = tersedia[tersedia.length - 1];
+                let awal = Math.max(minOps, Math.min(nilai('startYear') * 12 + nilai('startMonth'), maxOps));
+                let akhir = Math.max(awal, Math.min(nilai('endYear') * 12 + nilai('endMonth'), maxOps));
+                isiOpsiPeriode('startMonth', 'startYear', minOps, maxOps, awal);
+                isiOpsiPeriode('endMonth', 'endYear', awal, maxOps, akhir);
+                ['startMonth', 'startYear', 'endMonth', 'endYear'].forEach(id => { document.getElementById(id).disabled = false; });
+                return;
+            }
 
             let activeMonth = parseInt(document.getElementById('filterBulan').value);
             let activeYear = parseInt(document.getElementById('filterTahun').value);
@@ -2080,7 +2173,7 @@
 
         // Short description shown under an opsional item in the Pembayaran IPL modal, keyed by the
         // item's name in Atur IPL (lowercase)
-        const KETERANGAN_OPSIONAL = { 'kas rt': 'Iuran RT 08' };
+        const KETERANGAN_OPSIONAL = { 'kas rt': 'Iuran RT 07' };
 
         // Opsional komponen ticked in the Pembayaran IPL modal (normalised names)
         let opsionalDipilih = new Set();
@@ -2090,9 +2183,15 @@
             return expandBulanRange(nilai('startMonth'), nilai('startYear'), nilai('endMonth'), nilai('endYear'));
         }
 
+        // Opsional komponen of one month this kavling can still pay (not already paid on its own)
+        function getOpsionalBelumDibayar(bulan, tahun) {
+            let w = dataWarga[document.getElementById('idxWargaBayar').value];
+            return getKomponenOpsional(bulan, tahun).filter(k => !getBulanOpsionalTerbayar(w.id, normalNama(k.nama)).has(tahun * 12 + bulan));
+        }
+
         // Opsional komponen of one month that are ticked in the modal
         function getOpsionalDipilih(bulan, tahun) {
-            return getKomponenOpsional(bulan, tahun).filter(k => opsionalDipilih.has(normalNama(k.nama)));
+            return getOpsionalBelumDibayar(bulan, tahun).filter(k => opsionalDipilih.has(normalNama(k.nama)));
         }
 
         // What this payment costs for one month: wajib items + the ticked opsional items
@@ -2104,15 +2203,18 @@
         // months. Hidden entirely when none of those months has an opsional item.
         function renderPilihanKomponen() {
             let el = document.getElementById('pilihanKomponenBayar');
+            if (modeBayar) { el.classList.add('d-none'); el.innerHTML = ''; return; }
             let bulanList = getRentangBulk();
             let opsional = new Map();
             let namaWajib = new Map();
             let totalWajib = 0;
             bulanList.forEach(m => {
                 totalWajib += getTagihanPerBulan(m.bulan, m.tahun);
+                let bisaDibayar = getOpsionalBelumDibayar(m.bulan, m.tahun);
                 getKomponenTagihanAktif(m.bulan, m.tahun).forEach(k => {
                     let kunci = normalNama(k.nama);
                     if (!isKomponenOpsional(k)) { namaWajib.set(kunci, k.nama); return; }
+                    if (!bisaDibayar.includes(k)) return; // already paid on its own
                     let o = opsional.get(kunci) || { nama: k.nama, total: 0, jumlahBulan: 0 };
                     o.total += parseInt(k.nominal) || 0;
                     o.jumlahBulan++;
@@ -2130,7 +2232,7 @@
                 </div>` + [...opsional].map(([kunci, o]) => {
                 let keterangan = [
                     KETERANGAN_OPSIONAL[kunci],
-                    o.jumlahBulan < bulanList.length ? `Berlaku di ${o.jumlahBulan} dari ${bulanList.length} bulan` : ''
+                    o.jumlahBulan < bulanList.length ? `Dihitung untuk ${o.jumlahBulan} dari ${bulanList.length} bulan` : ''
                 ].filter(Boolean).join(' · ');
                 return `<label class="pilih-komponen">
                     <input class="form-check-input" type="checkbox" data-nama="${escapeHtml(kunci)}" ${opsionalDipilih.has(kunci) ? 'checked' : ''} onchange="pilihOpsional(this)">
@@ -2150,6 +2252,16 @@
         // a bulk payment spanning a rate change now totals correctly instead of assuming every
         // month costs the same as today.
         function kalkulasiBulk() {
+            if (modeBayar) {
+                let { bulanList, dilewati } = getBulanBayarOpsional();
+                document.getElementById('labelTotalBulan').innerText = `Total: ${bulanList.length} Bulan`;
+                document.getElementById('totalBayarBulk').innerText = formatRp(jumlahNominal(bulanList.map(m => m.item)));
+                document.getElementById('infoTarifBulk').innerText = [
+                    'Tidak termasuk IPL',
+                    dilewati ? `${dilewati} bulan sudah dibayar, tidak dihitung lagi` : ''
+                ].filter(Boolean).join(' · ');
+                return;
+            }
             let m1 = parseInt(document.getElementById('startMonth').value), y1 = parseInt(document.getElementById('startYear').value);
             let m2 = parseInt(document.getElementById('endMonth').value), y2 = parseInt(document.getElementById('endYear').value);
             let diffMonths = (y2 - y1) * 12 + (m2 - m1) + 1;
@@ -2182,7 +2294,15 @@
             // Amounts use the same per-month figure as kalkulasiBulk(), so what's saved always
             // matches what was shown.
             let bulanList = expandBulanRange(m1, y1, m2, y2);
-            let paymentRows = bulanList.map(m => ({
+            let bayarOpsional = modeBayar ? getBulanBayarOpsional().bulanList : null;
+            if (bayarOpsional && !bayarOpsional.length) return alert('Semua bulan pada periode ini sudah dibayar.');
+            let paymentRows = bayarOpsional ? bayarOpsional.map(m => ({
+                id_warga: w.id,
+                nominal: parseInt(m.item.nominal) || 0,
+                tanggal,
+                keterangan: `Opsional ${bulanNames[m.bulan]} ${m.tahun}`, // prefix read back in loadDataFromDatabase
+                komponen_opsional: [m.item.nama]
+            })) : bulanList.map(m => ({
                 id_warga: w.id,
                 nominal: getTagihanDipilih(m.bulan, m.tahun),
                 tanggal,
@@ -2190,7 +2310,7 @@
             }));
             // Remember which opsional items were paid ([] = wajib only). The column is only sent
             // when a selected month actually has opsional items.
-            if (bulanList.some(m => getKomponenOpsional(m.bulan, m.tahun).length)) {
+            if (!bayarOpsional && bulanList.some(m => getKomponenOpsional(m.bulan, m.tahun).length)) {
                 paymentRows.forEach((row, i) => {
                     let { bulan, tahun } = bulanList[i];
                     row.komponen_opsional = getKomponenOpsional(bulan, tahun).length
@@ -2299,8 +2419,9 @@
         // pengeluaran transactions only; Kas Bulan Ini stays the dues-based Kas formula, unchanged.
         function renderRutinSummary(bulan, tahun, rutinAktif, kasbonAktif) {
             let totalRutin = rutinAktif.reduce((total, k) => {
-                return total + getNominalRutin(k, bulan, tahun);
+                return total + (isKomponenGaji(k) ? rincianGaji(k, bulan, tahun).aktual : getNominalRutin(k, bulan, tahun));
             }, 0);
+            let kurangGaji = hitungKurangGaji(bulan, tahun);
             let totalKasbon = kasbonAktif
                 .filter(p => getKasbonStatus(p) !== 'lunas')
                 .reduce((total, p) => total + (parseInt(p.nominal) || 0), 0);
@@ -2316,7 +2437,8 @@
                     </div>`;
             }
             if (noteEl) {
-                noteEl.innerText = `Catatan: pembayaran rutin ${formatRp(totalRutin)} dikurangi kasbon belum lunas ${formatRp(totalKasbon)}, jadi total bersih ${formatRp(totalBersih)}.`;
+                noteEl.innerText = `Catatan: pembayaran rutin ${formatRp(totalRutin)} dikurangi kasbon belum lunas ${formatRp(totalKasbon)}, jadi total bersih ${formatRp(totalBersih)}.`
+                    + (kurangGaji ? ` Gaji kurang ${formatRp(kurangGaji)} dari nominal seharusnya.` : '');
             }
         }
 
@@ -2382,8 +2504,11 @@
                         // Komponen Tagihan stores the PER-KAVLING portion (e.g. Rp65.000 for Gaji
                         // Keamanan) — the actual routine expense is that rate collected across every
                         // kavling, so multiply by the number of warga to get the real amount owed.
-                        let totalNominal = getNominalRutin(k, bulan, tahun);
-                        return `<div class="rutin-checklist-card ${checked ? 'is-paid' : ''}">
+                        // Gaji shows the amount really paid (or payable) plus how far it falls short.
+                        let gaji = isKomponenGaji(k) ? rincianGaji(k, bulan, tahun) : null;
+                        let totalNominal = gaji ? gaji.aktual : getNominalRutin(k, bulan, tahun);
+                        let rincian = gaji ? buatRincianGajiHTML(gaji) : '';
+                        return `<div class="rutin-checklist-card ${checked ? 'is-paid' : ''} ${rincian ? 'has-rincian' : ''}">
                             <div class="d-flex align-items-start gap-3 flex-grow-1">
                                 <div class="icon-box icon-expense"><i class="fas fa-receipt"></i></div>
                                 <div class="data-info">
@@ -2395,6 +2520,7 @@
                                 <div class="fw-bold text-nowrap" style="color: var(--coral);">-${formatRp(totalNominal).replace('Rp', '')}</div>
                                 <button type="button" class="btn-rutin-check ${checked ? 'is-paid' : ''}" onclick="toggleRutinChecklist('${namaAman}', ${totalNominal}, ${!checked})" aria-label="${checked ? 'Batalkan' : 'Tandai'} ${k.nama}"><i class="fas fa-check"></i></button>
                             </div>
+                            ${rincian}
                         </div>`;
                     }).join('');
                     let kasbonHtml = kasbonAktif.map(p => {
@@ -3132,14 +3258,82 @@
 
         // Money to pay out for one routine komponen in a month: wajib = rate × every kavling
         // aktif, opsional = rate × only the kavling that paid for it.
+        // Exception: Gaji leaves out kavling Kas no longer covers (getKavlingTidakDitalangi).
         function getNominalRutin(k, bulan, tahun) {
             let jumlah = isKomponenOpsional(k) ? getPesertaOpsional(k, bulan, tahun).length : getWargaAktif().length;
+            if (isKomponenGaji(k)) jumlah -= getKavlingTidakDitalangi(bulan, tahun).length;
             return (parseInt(k.nominal) || 0) * jumlah;
+        }
+
+        // Gaji follows actual dues: Kas covers a kavling only for its FIRST unpaid month. From the
+        // second unpaid month in a row its share is left out of the salary instead. Applies from
+        // this period on; earlier salaries were all paid in full. Sampah and BPJS are fixed bills,
+        // so Kas still covers those.
+        const GAJI_IKUT_AKTUAL_MULAI = 2027 * 12; // Januari 2027
+        function isKomponenGaji(k) { return k.tipe === 'pengeluaran' && !isKomponenOpsional(k) && normalNama(k.nama).includes('gaji'); }
+
+        // Kavling aktif unpaid for this month AND already in arrears before it: [{ id, jumlahBulan }].
+        // Arrears must have started by the current month, so months not due yet never count.
+        function getKavlingTidakDitalangi(bulan, tahun) {
+            let key = tahun * 12 + bulan;
+            let iuran = riwayatPemasukan.filter(p => !p.hanyaOpsional);
+            if (key < GAJI_IKUT_AKTUAL_MULAI || !iuran.length) return [];
+            let hariIni = new Date(), keyIni = hariIni.getFullYear() * 12 + hariIni.getMonth();
+            let mulaiTagih = Math.min(...iuran.map(p => p.tahunMulai * 12 + p.bulanMulai));
+            return getWargaAktif().filter(w => !isLunasBulan(w.id, bulan, tahun)).map(w => {
+                let t = getTunggakanSampai(w.id, bulan, tahun);
+                let mulai = Math.max(t.tahun * 12 + t.bulan, mulaiTagih);
+                return { id: w.id, mulai, jumlahBulan: key - mulai + 1 };
+            }).filter(x => x.jumlahBulan > 1 && x.mulai <= keyIni);
+        }
+
+        // Full vs actual salary for one month:
+        //   penuh     — rate × every kavling aktif
+        //   hak       — what should be paid given today's payments (penuh − kavling not covered)
+        //   aktual    — the recorded payout, or hak when not checked off yet
+        //   kurang    — penuh − aktual
+        //   susulan   — dues that came in after the payout, still owed
+        function rincianGaji(k, bulan, tahun) {
+            let tarif = parseInt(k.nominal) || 0;
+            let penuh = tarif * getWargaAktif().length;
+            let tidakDitalangi = getKavlingTidakDitalangi(bulan, tahun);
+            let hak = getNominalRutin(k, bulan, tahun);
+            let dibayar = jumlahTransaksiKomponen(k.nama, bulan, tahun);
+            let aktual = dibayar || hak;
+            let berlaku = tahun * 12 + bulan >= GAJI_IKUT_AKTUAL_MULAI;
+            let belumLunas = getWargaAktif().filter(w => !isLunasBulan(w.id, bulan, tahun)).length;
+            return {
+                tarif, penuh, hak, dibayar, aktual, tidakDitalangi,
+                kurang: berlaku ? Math.max(0, penuh - aktual) : 0,
+                susulan: berlaku && dibayar ? Math.max(0, hak - dibayar) : 0,
+                jumlahDitalangi: berlaku ? belumLunas - tidakDitalangi.length : 0
+            };
+        }
+
+        // Total salary shortfall of one month (0 when paid in full)
+        function hitungKurangGaji(bulan, tahun) {
+            return getPengeluaranRutinAktif(bulan, tahun).filter(isKomponenGaji)
+                .reduce((a, k) => a + rincianGaji(k, bulan, tahun).kurang, 0);
+        }
+
+        // Detail block in the Gaji checklist card; empty when the salary is simply paid in full
+        function buatRincianGajiHTML(g) {
+            if (!g.kurang) return '';
+            let baris = (l, v, kelas = '') => `<div class="gr-line ${kelas}"><span>${l}</span><span>${v}</span></div>`;
+            let daftar = g.tidakDitalangi.map(x => `${escapeHtml(x.id)} (${x.jumlahBulan} bln)`).join(', ');
+            return `<div class="gaji-rincian">
+                ${baris('Nominal seharusnya', formatRp(g.penuh))}
+                ${baris(g.dibayar ? 'Sudah dibayarkan' : 'Gaji sesuai iuran', formatRp(g.aktual))}
+                ${baris('Kurang dari seharusnya', '-' + formatRp(g.kurang), 'kurang')}
+                ${daftar ? `<div class="gr-note">Nunggak lebih dari 1 bulan, tidak ditalangi kas: ${daftar}.</div>` : ''}
+                ${!g.dibayar && g.jumlahDitalangi ? `<div class="gr-note">${g.jumlahDitalangi} kavling baru nunggak 1 bulan, ditalangi kas ${formatRp(g.jumlahDitalangi * g.tarif)}.</div>` : ''}
+                ${g.susulan ? `<div class="gr-note"><strong>${formatRp(g.susulan)} bisa dibayarkan susulan</strong> karena ada kavling yang sudah melunasi. Setelah dibayar, batalkan ceklis lalu ceklis lagi supaya nominalnya diperbarui.</div>` : ''}
+            </div>`;
         }
 
         // " + Kas RT" suffix for payment history rows
         function teksOpsionalPembayaran(p) {
-            return Array.isArray(p.komponen_opsional) && p.komponen_opsional.length ? ` + ${p.komponen_opsional.join(', ')}` : '';
+            return !p.hanyaOpsional && Array.isArray(p.komponen_opsional) && p.komponen_opsional.length ? ` + ${p.komponen_opsional.join(', ')}` : '';
         }
 
         // Whether a pengeluaran's name refers to a Pengeluaran komponen (substring both ways). A
@@ -3269,7 +3463,7 @@
         //   tertahan     — [{ nama, nominal, opsional }] komponen collected but not paid/checked yet (savings)
         //
         // An unpaid komponen up to the current month is set aside at its FULL amount (rate ×
-        // kavling aktif — the same amount the checklist books, e.g. BPJS Rp 36.000/bulan), not
+        // kavling aktif — the same amount the checklist books, see getNominalRutin), not
         // just what lunas kavling paid. The part not yet collected is lent by Kas, exactly like
         // a checked komponen, and flows back to Kas once those kavling pay. For months after the
         // current month (advance payments) only the money actually collected is held, so Kas
@@ -3280,13 +3474,12 @@
         function rincianRutinBulan(bulan, tahun, lunas) {
             if (lunas == null) lunas = dataWarga.filter(w => isLunasBulan(w.id, bulan, tahun)).length;
             let hariIni = new Date();
-            let jumlahKavling = getWargaAktif().length;
             let totalKeluar = hitungPengeluaranRutinBulan(bulan, tahun);
             let komponen = getPengeluaranRutinAktif(bulan, tahun).map(k => {
                 let tarif = parseInt(k.nominal) || 0;
                 let opsional = isKomponenOpsional(k);
                 let pembayar = opsional ? getPesertaOpsional(k, bulan, tahun).length : lunas;
-                return { nama: k.nama, tarif, opsional, masuk: pembayar * tarif, keluar: jumlahTransaksiKomponen(k.nama, bulan, tahun) };
+                return { nama: k.nama, gaji: isKomponenGaji(k), nominal: getNominalRutin(k, bulan, tahun), opsional, masuk: pembayar * tarif, keluar: jumlahTransaksiKomponen(k.nama, bulan, tahun) };
             });
             // Full set-aside only once that month's routine payouts have started (some komponen
             // already paid/checked, e.g. Gaji & Sampah but not BPJS) and the month isn't in the
@@ -3298,8 +3491,9 @@
             komponen.forEach(k => {
                 masukSemua += k.masuk;
                 keluarCocok += k.keluar;
-                if (k.keluar > 0 && !k.opsional) return;
-                let sisih = k.opsional ? k.masuk - k.keluar : sisihkanPenuh ? k.tarif * jumlahKavling : k.masuk;
+                if (k.keluar > 0 && !k.opsional && !k.gaji) return;
+                // Gaji already paid: dues that came in later are still owed, so hold them too
+                let sisih = k.opsional || k.keluar > 0 ? k.masuk - k.keluar : sisihkanPenuh ? k.nominal : k.masuk;
                 if (sisih > 0) { disisihkan += sisih; tertahan.push({ nama: k.nama, nominal: sisih, opsional: k.opsional }); }
             });
             // Routine pengeluaran that doesn't match any active komponen still counts as paid out
@@ -3531,7 +3725,8 @@
             }
             let jumlahBelumLunas = getWargaAktif().filter(w => !isLunasBulan(w.id, bulan, tahun)).length;
             icon.classList.remove('d-none');
-            tooltip.innerHTML = `<strong>Kas dipinjam ${formatRp(pinjaman)}</strong>Pengeluaran gaji dan sampah &amp; bulan ini sudah dibayar, tapi masih ada ${jumlahBelumLunas} warga yang belum lunas IPL — jadi kekurangannya dipinjam dulu dari saldo Kas.`;
+            tooltip.innerHTML = `<strong>Kas dipinjam ${formatRp(pinjaman)}</strong>Pengeluaran gaji dan sampah &amp; bulan ini sudah dibayar, tapi masih ada ${jumlahBelumLunas} warga yang belum lunas IPL — jadi kekurangannya dipinjam dulu dari saldo Kas.`
+                + (hitungKurangGaji(bulan, tahun) ? ' Untuk gaji, kavling yang nunggak lebih dari 1 bulan tidak ditalangi.' : '');
         }
 
         // Click-to-toggle tooltip (not hover) so it also works on touch devices. Closing any open
@@ -3604,7 +3799,9 @@
                 let d = new Date(p.tanggal);
                 bulanRutinOut.add(d.getFullYear() * 12 + d.getMonth());
             });
-            let semuaBulan = new Set([...lunasPerBulan.keys(), ...bulanRutinOut]);
+            // Months where only an opsional item was paid hold money too
+            let bulanOpsional = riwayatPemasukan.filter(p => p.hanyaOpsional).map(p => p.tahunMulai * 12 + p.bulanMulai);
+            let semuaBulan = new Set([...lunasPerBulan.keys(), ...bulanRutinOut, ...bulanOpsional]);
 
             // komponen: nama -> total; perBulan: nama -> [{ key, nominal }] (for the per-period tooltip)
             let buatBucket = () => ({ total: 0, komponen: new Map(), perBulan: new Map() });
@@ -3668,7 +3865,7 @@
             // Arrears: every unpaid month per kavling from the first billed month in the data
             // (capped to the last 24 months, same window as the Warga tab) up to P.
             let kunciBayar = [];
-            riwayatPemasukan.forEach(p => expandBulanRange(p.bulanMulai, p.tahunMulai, p.bulanAkhir, p.tahunAkhir).forEach(m => kunciBayar.push(m.tahun * 12 + m.bulan)));
+            riwayatPemasukan.filter(p => !p.hanyaOpsional).forEach(p => expandBulanRange(p.bulanMulai, p.tahunMulai, p.bulanAkhir, p.tahunAkhir).forEach(m => kunciBayar.push(m.tahun * 12 + m.bulan)));
             let mulaiTagih = kunciBayar.length ? Math.max(Math.min(...kunciBayar), P - 23) : P;
             let belumBayar = [];
             dataWarga.forEach((w, idx) => {
@@ -3699,8 +3896,15 @@
                 });
             }
 
+            // Salary shortfall per month, up to P
+            let kurangGajiPerBulan = [];
+            for (let k = GAJI_IKUT_AKTUAL_MULAI; k <= P; k++) {
+                let nominal = hitungKurangGaji(k % 12, Math.floor(k / 12));
+                if (nominal > 0) kurangGajiPerBulan.push({ key: k, nominal });
+            }
+
             return {
-                P, kas, kasDimuka, kasDariIuran, bulanKavlingLunas, pemasukanLain, pemasukanLainList, nonRutin, nonRutinList, totalKasbon, kasbonBelumLunas,
+                kurangGajiPerBulan, P, kas, kasDimuka, kasDariIuran, bulanKavlingLunas, pemasukanLain, pemasukanLainList, nonRutin, nonRutinList, totalKasbon, kasbonBelumLunas,
                 pinjaman, pinjamanPerBulan, ditahan, kavlingDimuka, selisih, saldoRekening,
                 belumBayar, rutinBelumCeklis, mulaiTagih
             };
@@ -3760,7 +3964,9 @@
             // had paid yet (covered by the other components' money) — label it so it reads clearly.
             let komponenTip = (bucket) => tipLines([...bucket.komponen.entries()].map(([nama, v]) => [v < 0 ? `${nama} (sudah dibayar penuh)` : nama, v]), bucket.total);
 
-            let dimukaSub = r.kavlingDimuka.length
+            let dimukaSub = !r.kavlingDimuka.length && r.ditahan.dimuka.total
+                ? 'Hanya item opsional yang dibayar di muka'
+                : r.kavlingDimuka.length
                 ? `${r.kavlingDimuka.length} kavling sudah bayar untuk ${labelBulanKey(P + 1, true)} dan seterusnya`
                 : `Belum ada kavling yang bayar untuk ${labelBulanKey(P + 1, true)} dan seterusnya`;
             let dimukaTip = r.ditahan.dimuka.total
@@ -3812,7 +4018,7 @@
                         + `<div class="tip-note">${isSisa
                             ? 'Iuran gaji/sampah yang terkumpul lebih besar dari yang dibayarkan bulan itu.'
                             : isOpsional ? `Hanya dari kavling yang memilih ikut membayar. Bukan bagian dari Kas. Saat disetor, catat di Transaksi &gt; Catat sebagai Pengeluaran dengan nama ${escapeHtml(nama)}.`
-                            : `Disisihkan penuh per bulan (tarif × semua kavling aktif), disimpan di rekening sampai dibayarkan. Bagian dari kavling yang belum bayar ditalangi kas dulu. Bukan bagian dari Kas — ceklis di Transaksi &gt; Pengeluaran saat sudah dibayar.`}</div>`;
+                            : `Disisihkan penuh per bulan (tarif × semua kavling aktif; gaji tanpa kavling yang nunggak lebih dari 1 bulan), disimpan di rekening sampai dibayarkan. Bagian dari kavling yang belum bayar ditalangi kas dulu. Bukan bagian dari Kas — ceklis di Transaksi &gt; Pengeluaran saat sudah dibayar.`}</div>`;
                     return row({
                         id: `tipSaldoRutin${i}`, warna: 'var(--warning)',
                         judul: isSisa ? 'Sisa dana gaji & sampah' : `Saldo ${escapeHtml(nama)}`,
@@ -3857,7 +4063,7 @@
             let tipPinjaman = r.pinjamanPerBulan.length
                 ? '<strong class="d-block mb-1" style="color: var(--warning);">Kas dipinjam karena belum semua kavling lunas IPL</strong>'
                   + tipLines(r.pinjamanPerBulan.map(p => [labelBulanKey(p.key), p.nominal]), r.pinjaman)
-                  + '<div class="tip-note">Gaji, sampah & BPJS dibayar (atau disisihkan) penuh tiap bulan, sementara iuran dari kavling yang belum bayar belum masuk. Kekurangannya ditalangi dari kas dan kembali ke kas saat kavling tersebut melunasi IPL.</div>'
+                  + '<div class="tip-note">Gaji, sampah & BPJS dibayar (atau disisihkan) penuh tiap bulan, sementara iuran dari kavling yang belum bayar belum masuk. Kekurangannya ditalangi dari kas dan kembali ke kas saat kavling tersebut melunasi IPL. Khusus gaji, kas hanya menalangi bulan pertama nunggak.</div>'
                 : null;
 
             html += `<div class="rs-section">Asal Total Kas</div>
@@ -3886,10 +4092,15 @@
                 ? tipLines(r.kasbonBelumLunas.map(p => [`${getKasbonNama(p)} · ${formatTgl(p.tanggal)}`, parseInt(p.nominal) || 0]), r.totalKasbon)
                 : null;
 
+            let totalKurangGaji = r.kurangGajiPerBulan.reduce((a, x) => a + x.nominal, 0);
+            let tipKurangGaji = tipLines(r.kurangGajiPerBulan.map(x => [labelBulanKey(x.key), x.nominal]), totalKurangGaji)
+                + '<div class="tip-note">Kas hanya menalangi bulan pertama nunggak. Bagian kavling yang nunggak lebih dari 1 bulan mengurangi gaji sampai kavling tersebut melunasi IPL.</div>';
+
             html += `<div class="rs-section">Belum masuk / perlu dicek</div>
                 <div class="rs-list">
                     ${row({ id: 'tipBelumBayar', judul: 'Kas yang belum masuk', sub: r.belumBayar.length ? `${r.belumBayar.length} kavling belum bayar IPL s.d. ${labelBulanKey(P, true)}` : 'Semua kavling sudah lunas', nominal: kasBelumMasuk, tip: tipBelumBayar, warn: r.belumBayar.length > 0 })}
                     ${row({ id: 'tipRutinBelum', judul: 'Gaji, sampah & BPJS belum dibayar', sub: r.rutinBelumCeklis.length ? `${r.rutinBelumCeklis.length} tagihan rutin belum diceklis` : 'Semua sudah dibayar & diceklis', nominal: totalRutinBelum, tip: tipRutinBelum, warn: r.rutinBelumCeklis.length > 0 })}
+                    ${totalKurangGaji ? row({ id: 'tipKurangGaji', judul: 'Kekurangan gaji keamanan', sub: `${r.kurangGajiPerBulan.length} bulan di bawah nominal seharusnya`, nominal: totalKurangGaji, tip: tipKurangGaji, warn: true }) : ''}
                     ${row({ id: 'tipKasbon', judul: 'Kasbon belum kembali', sub: r.kasbonBelumLunas.length ? `${r.kasbonBelumLunas.length} kasbon, uangnya sudah keluar dari rekening` : 'Tidak ada kasbon', nominal: r.totalKasbon, tip: tipKasbon, warn: r.kasbonBelumLunas.length > 0 })}
                 </div>
                 <p class="rs-note">Uang di rekening dihitung dari semua pembayaran IPL + pemasukan lain, dikurangi pengeluaran dan kasbon yang tercatat. Cocokkan dengan mutasi rekening; jika berbeda, ada transaksi yang belum dicatat.</p>`;
